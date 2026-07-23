@@ -1,0 +1,38 @@
+{
+  "name": "sa2web-mcp",
+  "version": "0.1.0",
+  "description": "A runnable Playwright MCP wrapper for a DOM-based remote browser sa2web.",
+  "homepage": "https://www.sa2web.com",
+  "author": {
+    "name": "sa2web llc",
+    "email": "tech@sa2web.com",
+    "url": "https://www.sa2web.com"
+  },
+  "type": "module",
+  "private": true,
+  "bin": {
+    "sa2": "dist/cli.js",
+    "sa2-browser": "dist/cli.js",
+    "sa2-mcp": "bin/sa2-mcp.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "tsx src/server.ts",
+    "cli": "tsx --env-file=.env src/cli.ts",
+    "check": "tsc --noEmit",
+    "manual-test": "node scripts/manual-test.mjs",
+    "update-configs": "node scripts/update-configs.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.13.1",
+    "isexe": "^4.0.0",
+    "playwright": "^1.52.0",
+    "zod": "^3.25.57"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}
