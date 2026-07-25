@@ -1,4 +1,4 @@
-# エージェント統合ガイド
+﻿# エージェント統合ガイド
 
 言語: [English](AGENT_USAGE.md) | [中文](AGENT_USAGE.zh.md) | 日本語 | [Français](AGENT_USAGE.fr.md) | [Español](AGENT_USAGE.es.md) | [Русский](AGENT_USAGE.ru.md)
 
@@ -23,7 +23,7 @@ SaaS、ワークスペース、内部サイトは `sa2_list_available_targets` �
 
 ## 設定
 
-npm に公開済みの場合、`npm install -g sa2web-mcp` で `sa2-mcp` を PATH に追加してください。ローカル checkout では `npm install`、`npm run build` の後に `npm install -g .` または `npm link` を実行します。通常の `npm install` だけでは、このパッケージ自身のコマンドはグローバル PATH に追加されません。
+npm に公開済みの場合、`npm install -g @sa2web/mcp` で `sa2-mcp` を PATH に追加してください。ローカル checkout では `npm install`、`npm run build` の後に `npm install -g .` または `npm link` を実行します。通常の `npm install` だけでは、このパッケージ自身のコマンドはグローバル PATH に追加されません。
 
 プラットフォーム別テンプレートは [configs/README.ja.md](../configs/README.ja.md) を参照してください。`SA2_LOGIN_URL` から origin を推定します。
 

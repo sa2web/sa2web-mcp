@@ -1,4 +1,4 @@
-# SA2 Playwright MCP Wrapper
+﻿# SA2WEB MCP
 
 Langues : [English](README.md) | [中文](README.zh.md) | [日本語](README.ja.md) | Français | [Español](README.es.md) | [Русский](README.ru.md)
 
@@ -32,14 +32,14 @@ Pour SaaS, espaces de travail ou sites internes, appelez d'abord `sa2_list_avail
 Une fois le paquet publié sur npm, les utilisateurs peuvent l'installer globalement afin que `sa2`, `sa2-browser` et `sa2-mcp` soient disponibles dans le PATH :
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 Si vous installez depuis un checkout local, construisez d'abord puis installez le dossier courant globalement :
 
 ```bash
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

@@ -1,4 +1,4 @@
-# Шаблоны конфигурации MCP-клиентов SA2
+﻿# Шаблоны конфигурации MCP-клиентов SA2
 
 Языки: [English](README.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [Français](README.fr.md) | [Español](README.es.md) | Русский
 
@@ -13,7 +13,7 @@ sa2-mcp
 После публикации пакета в npm пользователи могут установить его глобально, чтобы `sa2-mcp` был доступен в PATH:
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 Из локального checkout сначала соберите проект, затем установите текущую папку глобально:
@@ -21,7 +21,7 @@ npm install -g sa2web-mcp
 ```bash
 cd E:\product
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

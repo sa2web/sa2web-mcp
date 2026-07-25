@@ -1,4 +1,4 @@
-# 智能体接入与使用指南
+﻿# 智能体接入与使用指南
 
 语言：[English](AGENT_USAGE.md) | 中文 | [日本語](AGENT_USAGE.ja.md) | [Français](AGENT_USAGE.fr.md) | [Español](AGENT_USAGE.es.md) | [Русский](AGENT_USAGE.ru.md)
 
@@ -78,7 +78,7 @@ sa2_open_target
 ```bash
 cd E:\product
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 ```
 
@@ -94,7 +94,7 @@ npm run dev
 sa2-mcp
 ```
 
-只有全局安装或 link 后，`sa2-mcp` 才会出现在 PATH 中。包发布到 npm 后，普通用户可以使用 `npm install -g sa2web-mcp`；本地 checkout 可以先 `npm install`、`npm run build`，再执行 `npm install -g .` 或 `npm link`。普通 `npm install` 只安装依赖，不会把当前包自己的命令放进全局 PATH。
+只有全局安装或 link 后，`sa2-mcp` 才会出现在 PATH 中。包发布到 npm 后，普通用户可以使用 `npm install -g @sa2web/mcp`；本地 checkout 可以先 `npm install`、`npm run build`，再执行 `npm install -g .` 或 `npm link`。普通 `npm install` 只安装依赖，不会把当前包自己的命令放进全局 PATH。
 
 For local development, `npm start` still runs the same built server directly.
 
@@ -791,7 +791,7 @@ sa2-mcp
 执行：
 
 ```bash
-npx playwright install chromium
+npx playwright install chromium --with-deps
 ```
 
 ### browser_navigate 打开的地址不对

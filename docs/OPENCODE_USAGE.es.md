@@ -1,4 +1,4 @@
-# Guía de integración opencode
+﻿# Guía de integración opencode
 
 Idiomas: [English](OPENCODE_USAGE.md) | [中文](OPENCODE_USAGE.zh.md) | [日本語](OPENCODE_USAGE.ja.md) | [Français](OPENCODE_USAGE.fr.md) | Español | [Русский](OPENCODE_USAGE.ru.md)
 
@@ -6,7 +6,7 @@ En opencode, el modelo puede no llamar primero a `browser_open_login`. Este serv
 
 Plantilla de configuración: [configs/opencode/opencode.json](../configs/opencode/opencode.json)
 
-Antes de usar esta configuración, confirme que `sa2-mcp` está disponible en el PATH. Cuando el paquete esté publicado en npm, use `npm install -g sa2web-mcp`. Desde un checkout local, ejecute `npm install`, `npm run build` y luego `npm install -g .` o `npm link`. Un `npm install` normal no expone los comandos propios de este paquete en el PATH global.
+Antes de usar esta configuración, confirme que `sa2-mcp` está disponible en el PATH. Cuando el paquete esté publicado en npm, use `npm install -g @sa2web/mcp`. Desde un checkout local, ejecute `npm install`, `npm run build` y luego `npm install -g .` o `npm link`. Un `npm install` normal no expone los comandos propios de este paquete en el PATH global.
 
 Instrucción recomendada:
 

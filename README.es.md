@@ -1,4 +1,4 @@
-# SA2WEB MCP
+﻿# SA2WEB MCP
 
 Idiomas: [English](README.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [Français](README.fr.md) | Español | [Русский](README.ru.md)
 
@@ -32,14 +32,14 @@ Para SaaS, espacios de trabajo o sitios internos, llame primero a `sa2_list_avai
 Cuando el paquete esté publicado en npm, los usuarios pueden instalarlo globalmente para que `sa2`, `sa2-browser` y `sa2-mcp` estén disponibles en el PATH:
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 Si instala desde un checkout local, compile primero y luego instale la carpeta actual globalmente:
 
 ```bash
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

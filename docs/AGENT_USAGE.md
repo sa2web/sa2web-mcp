@@ -1,4 +1,4 @@
-# Agent Integration And Usage Guide
+﻿# Agent Integration And Usage Guide
 
 Languages: English | [中文](AGENT_USAGE.zh.md) | [日本語](AGENT_USAGE.ja.md) | [Français](AGENT_USAGE.fr.md) | [Español](AGENT_USAGE.es.md) | [Русский](AGENT_USAGE.ru.md)
 
@@ -64,7 +64,7 @@ For interactions, prefer refs returned by `browser_snapshot`, then use `browser_
 ```bash
 cd E:\product
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 ```
 
@@ -80,7 +80,7 @@ Production MCP command:
 sa2-mcp
 ```
 
-`sa2-mcp` is available only after a global install, such as `npm install -g sa2web-mcp` after npm publication, or after building a local checkout and running `npm install -g .` / `npm link`. Plain `npm install` in the checkout only installs dependencies; it does not put this package's own commands on PATH.
+`sa2-mcp` is available only after a global install, such as `npm install -g @sa2web/mcp` after npm publication, or after building a local checkout and running `npm install -g .` / `npm link`. Plain `npm install` in the checkout only installs dependencies; it does not put this package's own commands on PATH.
 
 For local development, `npm start` still runs the same built server directly.
 

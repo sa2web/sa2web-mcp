@@ -1,4 +1,4 @@
-# SA2WEB MCP
+﻿# SA2WEB MCP
 
 语言：[English](README.md) | 中文 | [日本語](README.ja.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
 
@@ -32,14 +32,14 @@ sa2_help
 包发布到 npm 后，普通用户可以全局安装，这样 `sa2`、`sa2-browser` 和 `sa2-mcp` 会进入 PATH：
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 如果是从本地 checkout 安装，先构建，再把当前目录全局安装：
 
 ```bash
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

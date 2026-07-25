@@ -1,4 +1,4 @@
-# SA2 MCP クライアント設定テンプレート
+﻿# SA2 MCP クライアント設定テンプレート
 
 言語: [English](README.md) | [中文](README.zh.md) | 日本語 | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
 
@@ -13,7 +13,7 @@ sa2-mcp
 npm に公開済みの場合、通常利用では `sa2-mcp` が PATH から実行できるようにグローバルインストールします。
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 ローカル checkout から使う場合は、先にビルドしてから現在のフォルダをグローバルインストールします。
@@ -21,7 +21,7 @@ npm install -g sa2web-mcp
 ```bash
 cd E:\product
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

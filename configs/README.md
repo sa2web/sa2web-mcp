@@ -1,4 +1,4 @@
-# SA2 MCP Client Config Templates
+﻿# SA2 MCP Client Config Templates
 
 Languages: English | [中文](README.zh.md) | [日本語](README.ja.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
 
@@ -13,7 +13,7 @@ sa2-mcp
 After the package is published to npm, normal users can install it globally so `sa2-mcp` is available on PATH:
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 If you are installing from a local checkout, build first and then install the current folder globally:
@@ -21,7 +21,7 @@ If you are installing from a local checkout, build first and then install the cu
 ```bash
 cd E:\product
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

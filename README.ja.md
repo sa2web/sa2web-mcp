@@ -1,4 +1,4 @@
-# SA2 Playwright MCP Wrapper
+﻿# SA2WEB MCP
 
 言語: [English](README.md) | [中文](README.zh.md) | 日本語 | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
 
@@ -32,14 +32,14 @@ SaaS、ワークスペース、内部サイトを開く場合は、先に `sa2_l
 npm に公開済みの場合、通常利用では `sa2`、`sa2-browser`、`sa2-mcp` が PATH から実行できるようにグローバルインストールします。
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 ローカル checkout から使う場合は、先にビルドしてから現在のフォルダをグローバルインストールします。
 
 ```bash
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

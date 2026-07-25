@@ -1,4 +1,4 @@
-# SA2 Playwright MCP Wrapper
+﻿# SA2WEB MCP
 
 Languages: English | [中文](README.zh.md) | [日本語](README.ja.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
 
@@ -49,14 +49,14 @@ https://www.test7878.com/?surf=direct&_d=https%3A%2F%2Fexample.com
 After the package is published to npm, normal users can install it globally so `sa2`, `sa2-browser`, and `sa2-mcp` are available on PATH:
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 If you are installing from a local checkout instead of npm, build first and then install the current folder globally:
 
 ```bash
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

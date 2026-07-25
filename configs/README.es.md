@@ -1,4 +1,4 @@
-# Plantillas de configuración MCP SA2
+﻿# Plantillas de configuración MCP SA2
 
 Idiomas: [English](README.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [Français](README.fr.md) | Español | [Русский](README.ru.md)
 
@@ -13,7 +13,7 @@ sa2-mcp
 Cuando el paquete esté publicado en npm, los usuarios pueden instalarlo globalmente para que `sa2-mcp` esté disponible en el PATH:
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 Desde un checkout local, compile primero y luego instale la carpeta actual globalmente:
@@ -21,7 +21,7 @@ Desde un checkout local, compile primero y luego instale la carpeta actual globa
 ```bash
 cd E:\product
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```

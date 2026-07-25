@@ -1,4 +1,4 @@
-# SA2 MCP 客户端配置模板
+﻿# SA2 MCP 客户端配置模板
 
 语言：[English](README.md) | 中文 | [日本語](README.ja.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
 
@@ -13,7 +13,7 @@ sa2-mcp
 包发布到 npm 后，普通用户可以全局安装，让 `sa2-mcp` 进入 PATH：
 
 ```bash
-npm install -g sa2web-mcp
+npm install -g @sa2web/mcp
 ```
 
 如果是从本地 checkout 安装，先构建，再把当前目录全局安装：
@@ -21,7 +21,7 @@ npm install -g sa2web-mcp
 ```bash
 cd E:\product
 npm install
-npx playwright install chromium
+npx playwright install chromium --with-deps
 npm run build
 npm install -g .
 ```
