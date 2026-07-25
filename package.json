@@ -1,6 +1,6 @@
 {
   "name": "@sa2web/mcp",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "A runnable Playwright MCP wrapper for a DOM-based remote browser sa2web.",
   "homepage": "https://www.sa2web.com",
   "author": {
