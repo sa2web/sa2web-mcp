@@ -80,7 +80,7 @@ Production MCP command:
 sa2-mcp
 ```
 
-`sa2-mcp` is available only after a global install, such as `npm install -g @sa2web/mcp` after npm publication, or after building a local checkout and running `npm install -g .` / `npm link`. Plain `npm install` in the checkout only installs dependencies; it does not put this package's own commands on PATH.
+`sa2-mcp` is available only after a global install, such as `npm install -g @sa2web/mcp` + `npx playwright install chromium --with-deps` after npm publication, or after building a local checkout and running `npm install -g .` / `npm link`. Plain `npm install` in the checkout only installs dependencies; it does not put this package's own commands on PATH.
 
 For local development, `npm start` still runs the same built server directly.
 

@@ -14,6 +14,7 @@ sa2-mcp
 
 ```bash
 npm install -g @sa2web/mcp
+npx playwright install chromium --with-deps
 ```
 
 Из локального checkout сначала соберите проект, затем установите текущую папку глобально:

@@ -14,6 +14,7 @@ npm に公開済みの場合、通常利用では `sa2-mcp` が PATH から実�
 
 ```bash
 npm install -g @sa2web/mcp
+npx playwright install chromium --with-deps
 ```
 
 ローカル checkout から使う場合は、先にビルドしてから現在のフォルダをグローバルインストールします。

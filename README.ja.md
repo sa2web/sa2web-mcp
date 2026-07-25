@@ -33,6 +33,7 @@ npm に公開済みの場合、通常利用では `sa2`、`sa2-browser`、`sa2-m
 
 ```bash
 npm install -g @sa2web/mcp
+npx playwright install chromium --with-deps
 ```
 
 ローカル checkout から使う場合は、先にビルドしてから現在のフォルダをグローバルインストールします。

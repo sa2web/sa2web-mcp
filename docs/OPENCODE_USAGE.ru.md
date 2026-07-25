@@ -6,7 +6,7 @@
 
 Шаблон конфигурации: [configs/opencode/opencode.json](../configs/opencode/opencode.json)
 
-Перед использованием этой конфигурации убедитесь, что `sa2-mcp` доступен в PATH. После публикации пакета в npm выполните `npm install -g @sa2web/mcp`. Из локального checkout выполните `npm install`, `npm run build`, затем `npm install -g .` или `npm link`. Обычный `npm install` не выводит команды самого пакета в глобальный PATH.
+Перед использованием этой конфигурации убедитесь, что `sa2-mcp` доступен в PATH. После публикации пакета в npm выполните `npm install -g @sa2web/mcp` + `npx playwright install chromium --with-deps`. Из локального checkout выполните `npm install`, `npm run build`, затем `npm install -g .` или `npm link`. Обычный `npm install` не выводит команды самого пакета в глобальный PATH.
 
 Рекомендуемая инструкция:
 

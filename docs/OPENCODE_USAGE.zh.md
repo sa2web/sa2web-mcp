@@ -51,7 +51,7 @@ browser_navigate(...)
 
 ## opencode MCP 配置示例
 
-使用下面的配置前，请先确认 `sa2-mcp` 已经在 PATH 中。包发布到 npm 后，普通用户可以执行 `npm install -g @sa2web/mcp`；本地 checkout 可以先 `npm install`、`npm run build`，再执行 `npm install -g .` 或 `npm link`。普通 `npm install` 不会把当前包自己的命令暴露到全局 PATH。
+使用下面的配置前，请先确认 `sa2-mcp` 已经在 PATH 中。包发布到 npm 后，普通用户可以执行 `npm install -g @sa2web/mcp` + `npx playwright install chromium --with-deps`；本地 checkout 可以先 `npm install`、`npm run build`，再执行 `npm install -g .` 或 `npm link`。普通 `npm install` 不会把当前包自己的命令暴露到全局 PATH。
 
 把 MCP server 配成：
 

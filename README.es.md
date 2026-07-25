@@ -33,6 +33,7 @@ Cuando el paquete esté publicado en npm, los usuarios pueden instalarlo globalm
 
 ```bash
 npm install -g @sa2web/mcp
+npx playwright install chromium --with-deps
 ```
 
 Si instala desde un checkout local, compile primero y luego instale la carpeta actual globalmente:

@@ -33,6 +33,7 @@ sa2_help
 
 ```bash
 npm install -g @sa2web/mcp
+npx playwright install chromium --with-deps
 ```
 
 如果是从本地 checkout 安装，先构建，再把当前目录全局安装：

@@ -23,7 +23,7 @@ Pour SaaS, workspace ou site interne, choisir un `targetId` avec `sa2_list_avail
 
 ## Configuration
 
-Une fois le paquet publié sur npm, installez `sa2-mcp` dans le PATH avec `npm install -g @sa2web/mcp`. Depuis un checkout local, exécutez `npm install`, `npm run build`, puis `npm install -g .` ou `npm link`. Un simple `npm install` n'ajoute pas les commandes de ce paquet au PATH global.
+Une fois le paquet publié sur npm, installez `sa2-mcp` dans le PATH avec `npm install -g @sa2web/mcp` + `npx playwright install chromium --with-deps`. Depuis un checkout local, exécutez `npm install`, `npm run build`, puis `npm install -g .` ou `npm link`. Un simple `npm install` n'ajoute pas les commandes de ce paquet au PATH global.
 
 Voir les modèles par plateforme : [configs/README.fr.md](../configs/README.fr.md). L'origin est déduit de `SA2_LOGIN_URL`.
 

@@ -23,7 +23,7 @@ browser_snapshot / browser_extract_text
 
 ## Конфигурация
 
-После публикации пакета в npm добавьте `sa2-mcp` в PATH через `npm install -g @sa2web/mcp`. Из локального checkout выполните `npm install`, `npm run build`, затем `npm install -g .` или `npm link`. Обычный `npm install` не добавляет команды самого пакета в глобальный PATH.
+После публикации пакета в npm добавьте `sa2-mcp` в PATH через `npm install -g @sa2web/mcp` + `npx playwright install chromium --with-deps`. Из локального checkout выполните `npm install`, `npm run build`, затем `npm install -g .` или `npm link`. Обычный `npm install` не добавляет команды самого пакета в глобальный PATH.
 
 Шаблоны по платформам: [configs/README.ru.md](../configs/README.ru.md). Origin выводится из `SA2_LOGIN_URL`.
 

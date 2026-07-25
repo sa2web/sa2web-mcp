@@ -94,7 +94,7 @@ npm run dev
 sa2-mcp
 ```
 
-只有全局安装或 link 后，`sa2-mcp` 才会出现在 PATH 中。包发布到 npm 后，普通用户可以使用 `npm install -g @sa2web/mcp`；本地 checkout 可以先 `npm install`、`npm run build`，再执行 `npm install -g .` 或 `npm link`。普通 `npm install` 只安装依赖，不会把当前包自己的命令放进全局 PATH。
+只有全局安装或 link 后，`sa2-mcp` 才会出现在 PATH 中。包发布到 npm 后，普通用户可以使用 `npm install -g @sa2web/mcp` + `npx playwright install chromium --with-deps`；本地 checkout 可以先 `npm install`、`npm run build`，再执行 `npm install -g .` 或 `npm link`。普通 `npm install` 只安装依赖，不会把当前包自己的命令放进全局 PATH。
 
 For local development, `npm start` still runs the same built server directly.
 

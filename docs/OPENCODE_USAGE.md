@@ -20,7 +20,7 @@ Target website content is inside `iframe#rbi-frame`. `browser_snapshot`, `browse
 
 ## Recommended opencode Config
 
-Make sure `sa2-mcp` is available on PATH before using the config. After npm publication, install globally with `npm install -g @sa2web/mcp`. From a local checkout, run `npm install`, `npm run build`, then `npm install -g .` or `npm link`. Plain `npm install` does not expose this package's own commands globally.
+Make sure `sa2-mcp` is available on PATH before using the config. After npm publication, install globally with `npm install -g @sa2web/mcp` + `npx playwright install chromium --with-deps`. From a local checkout, run `npm install`, `npm run build`, then `npm install -g .` or `npm link`. Plain `npm install` does not expose this package's own commands globally.
 
 Use [configs/opencode/opencode.json](../configs/opencode/opencode.json) as the template:
 
