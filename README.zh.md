@@ -178,3 +178,23 @@ npm run manual-test -- https://example.com
 ```bash
 npm run manual-test -- https://example.com --keep-open
 ```
+## Agent 协作通信
+
+人工协助闭环现已提供 `sa2_request_handoff`、`sa2_request_get`、`sa2_request_wait`、`sa2_request_cancel`：用户从 Chat 卡片进入共享浏览器，处理后点击“已处理，继续”。默认使用 assistance 路由，需要后端 V70 迁移。同时支持标准 Tasks：2026 扩展通过 `subscriptions/listen` 接收携带结果的 `notifications/tasks`，2025 实验版通过 `notifications/tasks/status` 通知并用 `tasks/result` 取结果。未协商 Tasks 的客户端仍使用普通工具。详见[人工协助与 Runner 接入](docs/HUMAN_HANDOFF.md)。
+
+管理员在 Sa2web 的“Agent 管理 → 协作通信”设置允许联系的用户、群和默认通知/审批/人工协助路由。Agent 必须已开通 Chat；群发送还要求有效成员资格且未被禁言。未配置名单时禁止发送。
+
+- `sa2_list_communication_targets`：列出当前可用的允许目标和默认路由。
+- `sa2_chat_send_message`：向允许目标发送普通文本；省略 target 使用 purpose 的默认路由。
+
+```json
+{
+  "content": "任务已完成，请查看订单后台。",
+  "clientMessageId": "order-check-20261016-001",
+  "purpose": "notification"
+}
+```
+
+可显式添加 `target: {"type":"USER","id":123}` 或 `target: {"type":"GROUP","id":456}`，目标应从发现工具中选择。重试同一消息时必须复用 clientMessageId 和相同参数，避免重复通知。purpose 支持 notification、approval、assistance，但这里只发送消息，不创建审批或接管请求。
+
+通信请求复用浏览器上下文 Cookie，不导航当前 RBI 页面；需要恢复登录时使用临时页面。升级后端需执行 V67 数据库迁移。验证 MCP 客户端：`npm run build` 后运行 `node --test scripts/communication-test.mjs`。

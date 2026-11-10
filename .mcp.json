@@ -4,7 +4,7 @@
       "command": "sa2-mcp",
       "args": [],
       "env": {
-        "SA2_LOGIN_URL": "https://www.test7878.com/agent/login?clientId=954d7b53e19344cebfc92a86b3dacb33&clientSecret=b381b99ad85249799add250cf829468fcba03ce0ece648efa803964b94eff63f",
+        "SA2_LOGIN_URL": "https://192.168.1.105/agent/login?clientId=21280c25ac2b4b14aae1da411a7b8b24&clientSecret=f263b66b1a3a40a2a75617c3f532c1d77db3d8a743e94dd586932b50549f7853",
         "SA2_LOGIN_REDIRECT_PATH": "/app/login",
         "SA2_LOGIN_REDIRECT_WAIT_MS": "8000",
         "SA2_RBI_FRAME_SELECTOR": "#rbi-frame",

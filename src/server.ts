@@ -5,6 +5,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Browser, BrowserContext, CDPSession, chromium, devices, Dialog, firefox, Frame, Locator, Page, webkit } from "playwright";
 import { z } from "zod";
+import { Sa2ChatClient } from "./api/sa2-chat-client.js";
+import { registerCommunicationTools } from "./tools/communication.js";
+import { registerHandoffTools } from "./tools/handoff.js";
+import { HandoffTasks } from "./tasks/handoff-tasks.js";
+import { HandoffTaskTransport } from "./tasks/transport.js";
+import { readHandoffBrowserContext } from "./browser/handoff-context.js";
 
 type BrowserName = "chromium" | "firefox" | "webkit";
 type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal" | "off";
@@ -327,6 +333,31 @@ const server = new McpServer({
   version: "0.1.0"
 });
 
+const chatClient = new Sa2ChatClient(
+  config.baseUrl,
+  async () => {
+    const currentPage = await ensurePage();
+    return currentPage.context().request;
+  },
+  async () => {
+    const currentPage = await ensurePage();
+    const loginPage = await currentPage.context().newPage();
+    try {
+      await openLoginPage(loginPage, "domcontentloaded");
+    } finally {
+      await loginPage.close();
+    }
+  },
+  config.actionTimeoutMs
+);
+registerCommunicationTools(server, chatClient);
+registerHandoffTools(
+  server,
+  chatClient,
+  async () => readHandoffBrowserContext(await ensurePage()),
+  () => lastRefs.clear()
+);
+
 server.tool(
   "sa2_help",
   "Start here. Explains the simplest SA2 remote-browser workflow and which tools to call next.",
@@ -334,6 +365,7 @@ server.tool(
   async () =>
     jsonResult({
       recommendedWorkflow: [
+        "For Agent messaging, call sa2_list_communication_targets, then sa2_chat_send_message with an allowed target or a configured default route. Reuse clientMessageId on retries.",
         "To open any public website, call sa2_open_target with { type: 'cloud', url: 'https://example.com' }.",
         "To open SaaS, workspace, or inner sites, call sa2_list_available_targets first, then call sa2_open_target with one targetId.",
         "After opening a target, call browser_snapshot to get a flat semantic page snapshot with element refs, or browser_extract_text to read page text.",
@@ -3334,7 +3366,10 @@ logger.info("Starting MCP server", {
   stderr: logSettings.stderr
 });
 try {
-  await server.connect(new StdioServerTransport());
+  await server.connect(new HandoffTaskTransport(
+    new StdioServerTransport(),
+    new HandoffTasks(chatClient, async () => readHandoffBrowserContext(await ensurePage()), () => lastRefs.clear())
+  ));
   logger.info("MCP stdio transport connected");
 } catch (error) {
   logger.fatal("MCP stdio transport failed", error);

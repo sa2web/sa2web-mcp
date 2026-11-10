@@ -44,7 +44,7 @@
     "update-configs": "node scripts/update-configs.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.13.1",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "isexe": "^4.0.0",
     "playwright": "^1.52.0",
     "zod": "^3.25.57"

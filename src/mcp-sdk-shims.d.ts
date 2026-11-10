@@ -5,9 +5,3 @@ declare module "@modelcontextprotocol/sdk/server/mcp.js" {
     connect(transport: unknown): Promise<void>;
   }
 }
-
-declare module "@modelcontextprotocol/sdk/server/stdio.js" {
-  export class StdioServerTransport {
-    constructor();
-  }
-}

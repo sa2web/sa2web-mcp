@@ -4,6 +4,32 @@ Languages: English | [中文](README.zh.md) | [日本語](README.ja.md) | [Fran�
 
 This project exposes a DOM-based remote browser as MCP tools through Playwright.
 
+Agent messaging is available through `sa2_list_communication_targets` and
+`sa2_chat_send_message`. Administrators configure allowed users/groups and default
+notification, approval, and assistance routes in **Agent management → Communication**.
+An empty allowlist denies all Agent chat sends. Group membership and mute rules still apply.
+Messaging requires the Sa2web backend V67 migration; approval/assistance purposes currently
+select message routes and do not create interactive requests.
+
+Human assistance is available separately through `sa2_request_handoff`,
+`sa2_request_get`, `sa2_request_wait`, and `sa2_request_cancel` (backend V70).
+The Chat card lets a person open the same browser and explicitly confirm completion.
+The model-neutral Runner helper in `dist/runner/handoff.js` can wait in application code
+without invoking the model. Tasks-aware hosts can also use standard push: the 2026 Tasks
+extension supports `subscriptions/listen` → `notifications/tasks` with inline results;
+2025 experimental Tasks supports `notifications/tasks/status` and `tasks/result`.
+Ordinary tool calls remain compatible. See [human assistance and Runner integration](docs/HUMAN_HANDOFF.md).
+
+```json
+{"content":"Order review finished.","clientMessageId":"order-review-20261016-001","purpose":"notification"}
+```
+
+An explicit `target` may be `{"type":"USER","id":123}` or `{"type":"GROUP","id":456}`
+from the discovery result. Omit it to use the default route. Retry with the same
+`clientMessageId` and payload. Chat uses the browser context's cookies without navigating
+the RBI page. Run `npm run build` then `node --test scripts/communication-test.mjs` to test
+the messaging client.
+
 The remote browser shell renders the target website inside `iframe#rbi-frame`. `browser_snapshot`
 always starts from that iframe and recursively includes descendant iframe nodes. DOM tools such as
 `browser_extract_text`, `browser_click`, `browser_type`, and `browser_wait` operate inside that
