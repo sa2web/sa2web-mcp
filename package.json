@@ -35,7 +35,9 @@
     "sa2-mcp": "bin/sa2-mcp.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/build-page-reader.mjs",
+    "sync:web-tools": "node scripts/sync-web-agent-tools.mjs && node scripts/sync-page-reader.mjs",
+    "check:web-tools": "node scripts/sync-web-agent-tools.mjs --check && node scripts/sync-page-reader.mjs --check",
     "start": "node dist/server.js",
     "dev": "tsx src/server.ts",
     "cli": "tsx --env-file=.env src/cli.ts",
@@ -51,6 +53,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.29",
+    "esbuild": "^0.28.0",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"
   }

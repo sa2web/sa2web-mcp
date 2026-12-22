@@ -4,7 +4,15 @@
 
 这个项目把基于 DOM 的 SA2 远程浏览器包装成 MCP tools，方便 Claude Code、Cursor、Windsurf、opencode、Hermes Agent、OpenClaw 等智能体调用。
 
-远程浏览器会把目标网站渲染在 `iframe#rbi-frame` 内。`browser_snapshot` 总是从这个 iframe 开始递归读取 DOM，并包含子孙 iframe 的节点；`browser_extract_text`、`browser_click`、`browser_type`、`browser_wait` 等 DOM 工具也默认在这个 iframe 树内操作。
+默认页面工具已对齐 `redom/web` 智能体的名称和参数，执行实现独立放在 `redom_mcp` 中：读取过滤后的 `iframe#rbi-frame` DOM，通过 Playwright 的正常输入事件完成操作，直接使用页面元素已有的 `ref` 属性。不需要 Web 开通内置 MCP 或 AI 智能体。
+
+- 读取：`page_overview`、`page_read`、`page_rank`、`page_snapshot`、`page_retrieve`、`page_find`、`snapshot`、`dom`、`screenshot`、`canvas_capture`。
+- 操作：`click`、`press_key`、`search`、`input`、`paste`、`set_checked`、`select_option`、`scroll`、`move_mouse`、`drag`。
+- 导航和等待：`go_url`、`back`、`forward`、`reload`、`sleep`。
+
+`screenshot` 默认返回共享视口的 PNG。可传入一个已观察的 `ref` 或 CSS/XPath `selector` 截取单个元素。需要 Web 截图菜单及 Engine 授权。裁剪失败时不会扩大到整个视口或外壳。CLI 示例为 `sa2 screenshot --selector "li:nth(2)" --output item.png`。
+
+原 `browser_*` 页面工具保留兼容；其自建编号与页面镜像的 ref 不可混用。`canvas_capture` 只截取一个 canvas。详见[工具接入与迁移](docs/WEB_AGENT_TOOLS.md)。
 
 ## 智能体推荐流程
 
@@ -12,8 +20,9 @@
 sa2_help
   -> sa2_list_available_targets   # 只有打开 SaaS/工作空间/内部站点时需要
   -> sa2_open_target
-  -> browser_snapshot 或 browser_extract_text
-  -> browser_click / browser_type / browser_press / browser_wait
+  -> page_overview
+  -> page_read / page_snapshot / page_find / page_retrieve / page_rank
+  -> click / input / press_key / search / set_checked / select_option / scroll / move_mouse / drag
 ```
 
 打开公网 URL：

@@ -5,6 +5,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Browser, BrowserContext, CDPSession, chromium, devices, Dialog, firefox, Frame, Locator, Page, webkit } from "playwright";
 import { z } from "zod";
+import { WebAgentClient } from "./browser/web-agent-client.js";
+import { registerWebAgentTools } from "./tools/web-agent.js";
 import { Sa2ChatClient } from "./api/sa2-chat-client.js";
 import { registerCommunicationTools } from "./tools/communication.js";
 import { registerHandoffTools } from "./tools/handoff.js";
@@ -350,6 +352,7 @@ const chatClient = new Sa2ChatClient(
   },
   config.actionTimeoutMs
 );
+registerWebAgentTools(server, new WebAgentClient(ensurePage, config.baseUrl, config.rbiFrameSelector, config.actionTimeoutMs));
 registerCommunicationTools(server, chatClient);
 registerHandoffTools(
   server,
@@ -368,8 +371,10 @@ server.tool(
         "For Agent messaging, call sa2_list_communication_targets, then sa2_chat_send_message with an allowed target or a configured default route. Reuse clientMessageId on retries.",
         "To open any public website, call sa2_open_target with { type: 'cloud', url: 'https://example.com' }.",
         "To open SaaS, workspace, or inner sites, call sa2_list_available_targets first, then call sa2_open_target with one targetId.",
-        "After opening a target, call browser_snapshot to get a flat semantic page snapshot with element refs, or browser_extract_text to read page text.",
-        "Use browser_click, browser_type, browser_paste, browser_scroll, browser_toggle_device, browser_file_upload, browser_handle_dialog, browser_press, and browser_wait for interactions inside iframe#rbi-frame. Call browser_list_devices to discover every supported device preset."
+        "After opening a target, call page_overview for the filtered page outline and observed refs. Use page_read, page_snapshot, page_find, page_retrieve, or page_rank for focused reading.",
+        "When requested, use screenshot for a filtered PNG of the shared viewport or a single ref or selector. Never retry a denied capture with a legacy tool.",
+        "Use go_url, back, forward and reload for the current remote window. Observe again to obtain fresh refs after navigation.",
+        "Use click, input, paste, press_key, search, set_checked, select_option, scroll, move_mouse, and drag with refs from the Web Agent tools. canvas_capture captures one observed canvas. Never mix these refs with legacy browser_snapshot refs."
       ],
       examples: {
         cloudBrowse: { tool: "sa2_open_target", arguments: { type: "cloud", url: "https://example.com" } },
@@ -582,6 +587,7 @@ server.tool(
 server.tool(
   "browser_snapshot",
   [
+    "Legacy compatibility tool. Prefer page_overview or snapshot through the independent RBI tools. Do not mix legacy and Web Agent refs.",
     "Capture a flat, model-readable semantic snapshot of the target page inside iframe#rbi-frame, including same-origin descendant iframes.",
     "The output is not an indented DOM tree: each line is a semantic record such as PAGE, FRAME, HEADING, TEXT, PARAGRAPH, BUTTON, LINK, INPUT, IMAGE, VIDEO, AUDIO, or SOURCE.",
     "Use ref=eN values for follow-up automation actions such as click, type, select, check, upload, hover, or drag.",
@@ -606,6 +612,7 @@ server.tool(
 server.tool(
   "browser_extract_text",
   [
+    "Legacy compatibility tool. Prefer page_read through the independent RBI tools. Do not mix legacy and Web Agent refs.",
     "Extract visible text from the current page.",
     "The optional selector must be a real CSS selector from the page DOM.",
     "Snapshot text ids such as id=t7 are only references inside browser_snapshot output; do not use t7, #t7, or text[id='t7'] as selector. Read the matching TEXT id=t7 line in the snapshot instead, or omit selector to extract all visible text."
@@ -633,7 +640,7 @@ server.tool(
 
 server.tool(
   "browser_click",
-  "Click an element by snapshot ref, role/name, text, selector, or x/y coordinates.",
+  "Legacy compatibility tool. Prefer click through the independent RBI tools. Do not mix legacy and Web Agent refs. Click an element by snapshot ref, role/name, text, selector, or x/y coordinates.",
   {
     ref: z.string().optional(),
     selector: z.string().optional(),
@@ -671,7 +678,7 @@ server.tool(
 
 server.tool(
   "browser_type",
-  "Type or fill text into an element by snapshot ref, role/name, selector, or the focused element. Textareas and contenteditable rich-text editors preserve multiline input; both actual newlines and escaped \\n sequences are accepted.",
+  "Legacy compatibility tool. Prefer input through the independent RBI tools. Do not mix legacy and Web Agent refs. Type or fill text into an element by snapshot ref, role/name, selector, or the focused element. Textareas and contenteditable rich-text editors preserve multiline input; both actual newlines and escaped \\n sequences are accepted.",
   {
     text: z.string(),
     ref: z.string().optional(),
@@ -729,7 +736,7 @@ server.tool(
 
 server.tool(
   "browser_press",
-  "Press a keyboard key, such as Enter, Escape, Tab, ArrowDown, or Control+A.",
+  "Legacy compatibility tool. Prefer press_key through the independent RBI tools. Do not mix legacy and Web Agent refs. Press a keyboard key, such as Enter, Escape, Tab, ArrowDown, or Control+A.",
   { key: z.string().min(1) },
   async ({ key }: { key: string }) => {
     const p = await ensurePage();
@@ -739,7 +746,7 @@ server.tool(
 
 server.tool(
   "browser_press_key",
-  "Press a keyboard key, such as Enter, Escape, Tab, ArrowDown, or Control+A.",
+  "Legacy compatibility tool. Prefer press_key through the independent RBI tools. Do not mix legacy and Web Agent refs. Press a keyboard key, such as Enter, Escape, Tab, ArrowDown, or Control+A.",
   { key: z.string().min(1) },
   async ({ key }: { key: string }) => {
     const p = await ensurePage();
@@ -781,7 +788,7 @@ server.tool(
 
 server.tool(
   "browser_scroll",
-  "Scroll the target page or a scrollable element. With no target or movement arguments, scrolls the root page down 600px. Use ref/selector/role/name/text with mode=intoView to reveal an element, mode=by for relative movement, or mode=to/top/bottom for an absolute position.",
+  "Legacy compatibility tool. Prefer scroll through the independent RBI tools. Do not mix legacy and Web Agent refs. Scroll the target page or a scrollable element. With no target or movement arguments, scrolls the root page down 600px. Use ref/selector/role/name/text with mode=intoView to reveal an element, mode=by for relative movement, or mode=to/top/bottom for an absolute position.",
   {
     ref: z.string().optional(),
     selector: z.string().optional(),
@@ -841,7 +848,7 @@ server.tool(
 
 server.tool(
   "browser_hover",
-  "Hover over an element by snapshot ref, role/name, text, or selector.",
+  "Legacy compatibility tool. Prefer move_mouse through the independent RBI tools. Do not mix legacy and Web Agent refs. Hover over an element by snapshot ref, role/name, text, or selector.",
   {
     ref: z.string().optional(),
     selector: z.string().optional(),
@@ -860,7 +867,7 @@ server.tool(
 
 server.tool(
   "browser_drag",
-  "Drag and drop from one element to another by ref or selector.",
+  "Legacy compatibility tool. Prefer drag through the independent RBI tools. Do not mix legacy and Web Agent refs. Drag and drop from one element to another by ref or selector.",
   {
     startRef: z.string().optional(),
     startSelector: z.string().optional(),
@@ -879,7 +886,7 @@ server.tool(
 
 server.tool(
   "browser_fill_form",
-  "Fill multiple form fields at once.",
+  "Legacy compatibility tool. Prefer input through the independent RBI tools. Do not mix legacy and Web Agent refs. Fill multiple form fields at once.",
   {
     fields: z.array(
       z.object({
@@ -912,7 +919,7 @@ server.tool(
 
 server.tool(
   "browser_select_option",
-  "Select dropdown option values by ref or selector.",
+  "Legacy compatibility tool. Prefer select_option through the independent RBI tools. Do not mix legacy and Web Agent refs. Select dropdown option values by ref or selector.",
   {
     ref: z.string().optional(),
     selector: z.string().optional(),
@@ -943,7 +950,7 @@ server.tool(
 
 server.tool(
   "browser_check",
-  "Check a checkbox or radio by ref, selector, role/name, or text.",
+  "Legacy compatibility tool. Prefer set_checked through the independent RBI tools. Do not mix legacy and Web Agent refs. Check a checkbox or radio by ref, selector, role/name, or text.",
   {
     ref: z.string().optional(),
     selector: z.string().optional(),
@@ -962,7 +969,7 @@ server.tool(
 
 server.tool(
   "browser_uncheck",
-  "Uncheck a checkbox by ref, selector, role/name, or text.",
+  "Legacy compatibility tool. Prefer set_checked through the independent RBI tools. Do not mix legacy and Web Agent refs. Uncheck a checkbox by ref, selector, role/name, or text.",
   {
     ref: z.string().optional(),
     selector: z.string().optional(),
@@ -1003,7 +1010,7 @@ server.tool(
 
 server.tool(
   "browser_paste",
-  "Paste clipboard-style text and/or files into a target by snapshot ref, selector, or role/name. Supports text/plain, text/html, text/rtf, and local file paths such as images. If no target is provided, the focused editable element is used, then the root document body.",
+  "Legacy compatibility tool. Prefer paste through the independent RBI tools. Do not mix legacy and Web Agent refs. Paste clipboard-style text and/or files into a target by snapshot ref, selector, or role/name. Supports text/plain, text/html, text/rtf, and local file paths such as images. If no target is provided, the focused editable element is used, then the root document body.",
   {
     ref: z.string().optional(),
     selector: z.string().optional(),
@@ -1196,7 +1203,7 @@ server.tool(
 
 server.tool(
   "browser_screenshot",
-  "Take a PNG screenshot of the current page.",
+  "Legacy outer browser screenshot. Use screenshot for the filtered RBI mirror. Never substitute this tool for a denied capture.",
   { fullPage: z.boolean().default(false) },
   async ({ fullPage }: { fullPage: boolean }) => {
     const p = await ensurePage();
@@ -1209,7 +1216,7 @@ server.tool(
 
 server.tool(
   "browser_take_screenshot",
-  "Take a PNG screenshot of the current page.",
+  "Legacy outer browser screenshot. Use screenshot for the filtered RBI mirror. Never substitute this tool for a denied capture.",
   { fullPage: z.boolean().default(true) },
   async ({ fullPage }: { fullPage: boolean }) => {
     const p = await ensurePage();
@@ -1564,7 +1571,7 @@ async function openSmartTarget(args: {
       requested: { url: args.url, surf: args.surf ?? null },
       resolved: { surf: resolvedSurf },
       ...result,
-      nextStep: "Call browser_snapshot to inspect elements, or browser_extract_text to read the page."
+      nextStep: "Call page_overview to inspect the page, or page_read to read its main content."
     };
   }
 
@@ -1613,7 +1620,7 @@ async function openSaasTarget(id: number | undefined, name: string | undefined, 
     targetId: targetId ?? `saas:${site.id}`,
     matched: site,
     ...result,
-    nextStep: "Call browser_snapshot to inspect elements, or browser_extract_text to read the page."
+    nextStep: "Call page_overview to inspect the page, or page_read to read its main content."
   };
 }
 
@@ -1633,7 +1640,7 @@ async function openWorkspaceTarget(
     targetId: targetId ?? `workspace:${account.id}`,
     matched: account,
     ...result,
-    nextStep: "Call browser_snapshot to inspect elements, or browser_extract_text to read the page."
+    nextStep: "Call page_overview to inspect the page, or page_read to read its main content."
   };
 }
 
@@ -1647,7 +1654,7 @@ async function openInnerTarget(id: number | undefined, name: string | undefined,
     targetId: targetId ?? `inner:${site.id}`,
     matched: site,
     ...result,
-    nextStep: "Call browser_snapshot to inspect elements, or browser_extract_text to read the page."
+    nextStep: "Call page_overview to inspect the page, or page_read to read its main content."
   };
 }
 

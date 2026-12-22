@@ -30,10 +30,20 @@ from the discovery result. Omit it to use the default route. Retry with the same
 the RBI page. Run `npm run build` then `node --test scripts/communication-test.mjs` to test
 the messaging client.
 
-The remote browser shell renders the target website inside `iframe#rbi-frame`. `browser_snapshot`
-always starts from that iframe and recursively includes descendant iframe nodes. DOM tools such as
-`browser_extract_text`, `browser_click`, `browser_type`, and `browser_wait` operate inside that
-iframe tree by default.
+The default observation and interaction tools now match the AI Agent in `redom/web`:
+
+- Read: `page_overview`, `page_read`, `page_rank`, `page_snapshot`, `page_retrieve`, `page_find`, `snapshot`, `dom`, `screenshot`, `canvas_capture`.
+- Act: `click`, `press_key`, `search`, `input`, `paste`, `set_checked`, `select_option`, `scroll`, `move_mouse`, `drag`.
+- Navigate and wait: `go_url`, `back`, `forward`, `reload`, `sleep`.
+
+`screenshot` returns the shared viewport as a PNG. Pass either an observed `ref` or a CSS/XPath `selector` for a single element. This requires the Web screenshot menu and Engine permission. Failed crops never widen to a viewport or shell capture. Use `sa2 screenshot --selector "li:nth(2)" --output item.png` in the CLI.
+
+These tools run independently in `redom_mcp`: pure DOM readers are bundled with the package,
+and Playwright performs normal browser input on the filtered `iframe#rbi-frame` mirror.
+They use the page elements' existing `ref` attributes. No built-in Web MCP or AI Agent
+activation is required. `browser_*` page tools remain legacy compatibility interfaces;
+their own numbered refs are separate from mirror refs. `canvas_capture` exports one canvas.
+See [standalone tools and migration](docs/WEB_AGENT_TOOLS.md).
 
 For agents, the recommended path is intentionally small:
 
@@ -41,8 +51,9 @@ For agents, the recommended path is intentionally small:
 sa2_help
   -> sa2_list_available_targets   # only when opening saved SaaS/workspace/inner sites
   -> sa2_open_target
-  -> browser_snapshot or browser_extract_text
-  -> browser_click / browser_type / browser_press / browser_wait
+  -> page_overview
+  -> page_read / page_snapshot / page_find / page_retrieve / page_rank
+  -> click / input / press_key / search / set_checked / select_option / scroll / move_mouse / drag
 ```
 
 Use `sa2_open_target` directly for arbitrary public websites:
