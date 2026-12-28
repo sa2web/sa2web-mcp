@@ -9,9 +9,11 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { webAgentTools } from "../dist/tools/web-agent-catalog.js";
 import { startMirror } from "./web-mirror-fixture.mjs";
+import { startUploadMirror } from "./upload-fixture.mjs";
 
-const steps = [
+const webSteps = [
   ["browser_open_login", {}],
+  ["get_page_url", {}],
   ["page_overview", {}],
   ["page_find", { selector: "li span:nth(3):p" }],
   ["page_read", { scopeRef: "prices" }],
@@ -34,7 +36,11 @@ const steps = [
   ["move_mouse", { ref: "save" }],
   ["drag", { ref: "source", toRef: "destination" }],
   ["sleep", { milliseconds: 100 }],
+  ["go_url", { url: "https://protected.example.test/" }],
+  ["sleep", { milliseconds: 150 }],
   ["go_url", { url: "https://example.test/fixture" }],
+  ["sleep", { milliseconds: 150 }],
+  ["get_page_url", {}],
   ["back", {}],
   ["forward", {}],
   ["reload", {}]
@@ -42,9 +48,9 @@ const steps = [
 
 // A deterministic local completion stream drives the installed OpenCode client.
 // Only the model decisions and remote Web service are simulated.
-async function startModel() {
+async function startModel(steps) {
   let index = 0;
-  const observations = { tools: new Set(), receivedPng: false };
+  const observations = { tools: new Set(), receivedPng: false, protectedOffer: undefined };
   const server = createServer(async (request, response) => {
     let raw = "";
     request.setEncoding("utf8");
@@ -53,6 +59,9 @@ async function startModel() {
     for (const tool of tools) observations.tools.add(tool.function.name);
     observations.receivedPng ||= raw.includes("data:image/png;base64,iVBOR");
     const step = tools.length ? steps[index++] : undefined;
+    if (step?.[1].url === "https://example.test/fixture") {
+      observations.protectedOffer = tools.some(tool => tool.function.name === "sa2_get_page_url");
+    }
     const delta = step ? {
       role: "assistant",
       tool_calls: [{
@@ -103,14 +112,10 @@ function localConfig(origin, baseURL) {
   };
 }
 
-test("OpenCode discovers and calls each Web tool over stdio and receives PNGs", async t => {
-  const dir = await mkdtemp(join(tmpdir(), "sa2-opencode-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const mirror = await startMirror();
-  t.after(() => mirror.server.close());
-  const model = await startModel();
+async function runOpenCode(t, dir, origin, steps) {
+  const model = await startModel(steps);
   t.after(() => model.server.close());
-  await writeFile(join(dir, "opencode.json"), JSON.stringify(localConfig(mirror.origin, model.baseURL)));
+  await writeFile(join(dir, "opencode.json"), JSON.stringify(localConfig(origin, model.baseURL)));
   const run = promisify(execFile);
   const result = run("opencode", [
     "run", "--pure", "--format", "json", "--model", "fixture/fixture",
@@ -127,8 +132,17 @@ test("OpenCode discovers and calls each Web tool over stdio and receives PNGs", 
   const { stdout } = await result;
   const events = stdout.trim().split("\n").map(line => JSON.parse(line));
   const calls = events.filter(event => event.type === "tool_use").map(event => event.part);
-  for (const { name } of webAgentTools) assert.ok(model.observations.tools.has("sa2_" + name), name);
   assert.deepEqual(calls.map(call => call.tool), steps.map(([name]) => "sa2_" + name));
+  return { calls, observations: model.observations };
+}
+
+test("OpenCode discovers and calls each Web tool over stdio and receives PNGs", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "sa2-opencode-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const mirror = await startMirror();
+  t.after(() => mirror.server.close());
+  const { calls, observations } = await runOpenCode(t, dir, mirror.origin, webSteps);
+  for (const { name } of webAgentTools) assert.ok(observations.tools.has("sa2_" + name), name);
   for (const { tool, state } of calls) {
     assert.equal(state.status, "completed", tool);
     if (tool === "sa2_screenshot" || tool === "sa2_canvas_capture") {
@@ -141,6 +155,33 @@ test("OpenCode discovers and calls each Web tool over stdio and receives PNGs", 
       if (tool === "sa2_press_key") assert.equal(value.keyDispatched, true);
     }
   }
-  assert.equal(model.observations.receivedPng, true);
+  assert.equal(observations.receivedPng, true);
+  const addresses = calls.filter(call => call.tool === "sa2_get_page_url").map(call => JSON.parse(call.state.output).url);
+  assert.deepEqual(addresses, ["https://shop.example.test/products?id=2#details", "https://example.test/fixture"]);
+  assert.equal(observations.protectedOffer, false);
   t.diagnostic(webAgentTools.length + " Web tools, " + calls.length + " MCP calls");
+});
+
+test("OpenCode without locale variables uploads UTF-8 paths and reports Engine denials", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "sa2-opencode-upload-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const mirror = await startUploadMirror();
+  t.after(() => mirror.server.close());
+  const name = "测试文件.txt";
+  const path = join(dir, name);
+  const data = Buffer.from("上传测试\n");
+  await writeFile(path, data);
+  const { calls } = await runOpenCode(t, dir, mirror.origin, [
+    ["browser_open_login", {}],
+    ["browser_file_upload", { selector: "#allowed", path }],
+    ["browser_file_upload", { selector: "#blocked", path }],
+    ["browser_paste", { selector: "#blocked", paths: [path] }]
+  ]);
+  assert.equal(calls[1].state.status, "completed");
+  assert.equal(calls[1].state.output, "Uploaded 1 file.");
+  for (const { state } of calls.slice(2)) {
+    assert.equal(state.status, "error");
+    assert.match(state.error, /RBI_UPLOAD_BLOCKED/);
+  }
+  assert.deepEqual(mirror.accepted, [{ name, data }]);
 });

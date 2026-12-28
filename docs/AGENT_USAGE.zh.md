@@ -15,7 +15,7 @@ sa2web-mcp
   |
   | Playwright
   v
-远程浏览器页面
+浏览器系统页面
   |
   v
 目标网站
@@ -118,7 +118,7 @@ SA2_LOG_FILE=/tmp/sa2-browser.log
 
 说明：
 
-- `SA2_LOGIN_URL`：`browser_open_login` 使用的登录地址；远程浏览器 origin 会从这个 URL 自动推导。
+- `SA2_LOGIN_URL`：`browser_open_login` 使用的登录地址；浏览器系统 origin 会从这个 URL 自动推导。
 - `SA2_HEADLESS`：是否无头运行。调试时建议 `false`，部署时可设为 `true`。
 - `SA2_IGNORE_HTTPS_ERRORS`：是否忽略 HTTPS 证书错误，默认 `true`；如果需要严格校验证书，可设为 `false`。
 - `SA2_BROWSER`：可选 `chromium`、`firefox`、`webkit`。
@@ -170,9 +170,9 @@ env = 上面的环境变量
 
 适合：
 
-- 第一次建立远程浏览器会话
-- 需要先登录远程浏览器控制台
-- 需要确认远程浏览器产品本身可访问
+- 第一次建立浏览器系统会话
+- 需要先登录浏览器系统控制台
+- 需要确认浏览器系统可访问
 
 示例：
 
@@ -185,7 +185,7 @@ env = 上面的环境变量
 
 ### browser_navigate
 
-通过远程浏览器前缀打开目标网站。
+通过浏览器系统前缀打开目标网站。
 
 如果调用：
 
@@ -667,7 +667,7 @@ Delete
 
 ### 登录目标站点
 
-如果目标站点已经在远程浏览器里预登录，通常只需要：
+如果目标站点已经在浏览器系统里预登录，通常只需要：
 
 ```text
 1. browser_navigate(target url)
@@ -675,7 +675,7 @@ Delete
 3. 判断是否已登录
 ```
 
-如果需要先登录远程浏览器产品本身：
+如果需要先登录浏览器系统：
 
 ```text
 1. browser_open_login()
@@ -712,9 +712,9 @@ Delete
 可以把下面这段加入使用该 MCP server 的智能体系统提示词或 skill 文档：
 
 ```text
-当需要访问网页、提取网页内容、操作远程浏览器或在已登录站点中发布内容时，使用 sa2-remote-browser MCP tools。
+当需要访问网页、提取网页内容、操作浏览器系统或在已登录站点中发布内容时，使用 sa2-remote-browser MCP tools。
 
-优先调用 browser_navigate 打开目标 URL。该工具会自动通过远程浏览器前缀打开目标站点，不要手动拼接远程浏览器前缀。
+优先调用 browser_navigate 打开目标 URL。该工具会自动通过浏览器系统前缀打开目标站点，不要手动拼接浏览器系统前缀。
 
 操作页面前先调用 browser_snapshot 获取 iframe 层级页面状态。点击和输入时优先使用 snapshot 返回的 ref，例如 e3、e4。只有 ref 不可用时，才使用 role/name、text、selector 或坐标。
 
@@ -796,7 +796,7 @@ npx playwright install chromium --with-deps
 
 ### browser_navigate 打开的地址不对
 
-检查 `SA2_LOGIN_URL` 是否是当前远程浏览器环境的登录地址。工具会从它推导 origin，并拼出类似：
+检查 `SA2_LOGIN_URL` 是否是当前浏览器系统环境的登录地址。工具会从它推导 origin，并拼出类似：
 
 ```text
 https://www.test7878.com/?surf=direct&_d=https%3A%2F%2Fexample.com
@@ -853,7 +853,7 @@ https://www.test7878.com/?surf=direct&_d=https%3A%2F%2Fexample.com
 ```text
 browser_navigate(url)
   -> 如果 SA2_AUTO_LOGIN_BEFORE_NAVIGATE=true
-  -> 先打开目标远程浏览器 URL
+  -> 先打开目标浏览器系统 URL
   -> 如果页面被重定向到 SA2_LOGIN_REDIRECT_PATH，默认 /app/login
   -> 打开 SA2_LOGIN_URL
   -> 等待 SA2_LOGIN_SETTLE_MS
@@ -870,14 +870,14 @@ SA2_RBI_FRAME_CONTENT_WAIT_MS=15000
 SA2_LOGIN_SETTLE_MS=1500
 ```
 
-如果远程浏览器登录初始化较慢，可以把 `SA2_LOGIN_SETTLE_MS` 调成 `3000` 或 `5000`。
+如果浏览器系统登录初始化较慢，可以把 `SA2_LOGIN_SETTLE_MS` 调成 `3000` 或 `5000`。
 如果目标网页在 `#rbi-frame` 内加载较慢，可以把 `SA2_RBI_FRAME_CONTENT_WAIT_MS` 调成 `30000`。工具会等待 `#rbi-frame` 的 `page-load` 属性变成 `true`。
 
 详细 opencode 配置见 [OPENCODE_USAGE.md](OPENCODE_USAGE.md)。
 
-## 12. 远程浏览器 iframe 内容读取
+## 12. 浏览器系统 iframe 内容读取
 
-远程浏览器外层页面只包含 toolbar、地址栏和容器，目标网站的真正页面内容位于：
+浏览器系统外层页面只包含 toolbar、地址栏和容器，目标网站的真正页面内容位于：
 
 ```html
 <iframe id="rbi-frame"></iframe>
@@ -896,7 +896,7 @@ browser_handle_dialog
 ```
 
 这些 DOM 相关工具会进入 `iframe#rbi-frame` 内部读取和操作内容，而不是读取外层的
-`#rbi-toolbar`、`#url-bar` 等远程浏览器壳元素。`browser_snapshot` 会从 `iframe#rbi-frame`
+`#rbi-toolbar`、`#url-bar` 等浏览器系统壳元素。`browser_snapshot` 会从 `iframe#rbi-frame`
 开始递归输出扁平语义行，包含同源子孙 iframe 内的节点。
 
 返回的 `browser_snapshot` 是适合大模型阅读的语义文本：
@@ -925,9 +925,9 @@ Snapshot 文本不会输出 URL、`src`、`href`、`srcset` 原文；带链接�
 不要把 `id=tN` 当成 DOM id、CSS selector 或可操作 ref；不要把 `t3`、`#t3`、`text[id='t3']`
 传给 `browser_extract_text`、`browser_click` 或 `browser_type`。`tN` 只能用于阅读同一个 snapshot 里的文本上下文。
 
-如果当前页面还没有出现 `#rbi-frame`，snapshot 和 DOM 交互工具会返回明确错误；登录页或异常状态排查请先用打开目标/登录相关工具恢复远程浏览器页面。
+如果当前页面还没有出现 `#rbi-frame`，snapshot 和 DOM 交互工具会返回明确错误；登录页或异常状态排查请先用打开目标/登录相关工具恢复浏览器系统页面。
 
-导航、前进、刷新不直接调用浏览器历史 API，而是点击远程浏览器外层按钮：
+导航、前进、刷新不直接调用浏览器历史 API，而是点击浏览器系统外层按钮：
 
 ```text
 browser_navigate_back    -> #btn-back

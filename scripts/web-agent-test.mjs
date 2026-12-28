@@ -5,7 +5,9 @@ import { chromium } from "playwright";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { WebAgentClient } from "../dist/browser/web-agent-client.js";
+import { watchPageUrlPolicy } from "../dist/browser/web-page-url.js";
 import { registerWebAgentTools } from "../dist/tools/web-agent.js";
 import { webAgentTools } from "../dist/tools/web-agent-catalog.js";
 
@@ -18,7 +20,8 @@ async function fixture(t) {
   await mirror.locator('[ref="child-frame"]').waitFor();
   const bridge = new WebAgentClient(async () => page, origin, "#rbi-frame", 1000);
   const mcp = new McpServer({ name: "independent-web-test", version: "1" });
-  registerWebAgentTools(mcp, bridge);
+  const updateTool = registerWebAgentTools(mcp, bridge);
+  await watchPageUrlPolicy(page, origin, updateTool);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "1" });
   await mcp.connect(serverTransport);
@@ -229,7 +232,7 @@ test("remote toolbar navigation, scoped scroll, bounded waits and ready frames",
   });
   assert.equal((await read("scroll", { ref: "long", y: 100 })).effectObserved, false);
   assert.equal((await read("sleep", { milliseconds: 100 })).requestedMs, 100);
-  assert.equal((await call("sleep", { milliseconds: 10001 })).isError, true);
+  assert.equal((await call("sleep", { milliseconds: 3600001 })).isError, true);
   await page.locator("#rbi-frame").evaluate(frame => {
     frame.setAttribute("data-sa-main-loading", "true");
     setTimeout(() => frame.removeAttribute("data-sa-main-loading"), 120);
@@ -247,4 +250,72 @@ test("multi-field search requires prepared values, without overwriting the form"
   assert.equal((await call("search", { ...args, text: "overwrite" })).isError, true);
   await read("search", args);
   assert.equal(await mirror.evaluate(() => window.submissions), 1);
+});
+
+test("get_page_url follows live policy and never reads the address bar or a cached address", { timeout: 10000 }, async t => {
+  const { client, call, read, page, bridge } = await fixture(t);
+  const listed = async () => (await client.listTools()).tools.some(tool => tool.name === "get_page_url");
+  const definition = webAgentTools.find(tool => tool.name === "get_page_url");
+  assert.equal(await listed(), true);
+  assert.equal((await call("get_page_url", { url: "https://example.test" })).isError, true);
+  assert.deepEqual(await read("get_page_url"), { url: "https://shop.example.test/products?id=2#details" });
+  const hidden = new Promise(resolve => client.setNotificationHandler(ToolListChangedNotificationSchema, resolve));
+  await page.evaluate(() => window.setProtected(true));
+  await hidden;
+  assert.equal(await listed(), false);
+  assert.equal((await call("get_page_url")).isError, true);
+  const denied = await bridge.call(definition, {});
+  assert.match(denied.content[0].text, /AGENT_PAGE_URL_UNAVAILABLE/);
+  assert.doesNotMatch(JSON.stringify(denied), /shop.example|draft.example/);
+  assert.equal(await page.evaluate(() => window.urlReads), 1);
+  const shown = new Promise(resolve => client.setNotificationHandler(ToolListChangedNotificationSchema, resolve));
+  await page.evaluate(() => window.setProtected(false));
+  await shown;
+  assert.equal(await listed(), true);
+  await page.evaluate(() => window.committedUrl = "https://reader:fixture@docs.example.test/path");
+  assert.deepEqual(await read("get_page_url"), { url: "https://docs.example.test/path" });
+  for (const address of ["file:///tmp/test", "https://__encrypt__.com/opaque"]) {
+    await page.evaluate(address => window.committedUrl = address, address);
+    const result = await call("get_page_url");
+    assert.match(result.content[0].text, /AGENT_PAGE_URL_UNAVAILABLE/);
+    assert.doesNotMatch(result.content[0].text, /opaque|tmp\/test/);
+  }
+  await page.evaluate(() => window.urlError = "DLP_BLOCKED");
+  assert.match((await call("get_page_url")).content[0].text, /DLP_BLOCKED/);
+});
+
+test("withdrawn permission during URL read drops the in-flight response", async t => {
+  const { call, page } = await fixture(t);
+  await page.evaluate(() => window.urlDelay = 200);
+  const pending = call("get_page_url");
+  await page.waitForFunction(() => window.urlReads === 1);
+  await page.evaluate(() => window.setProtected(true));
+  const result = await pending;
+  assert.match(result.content[0].text, /AGENT_PAGE_URL_UNAVAILABLE/);
+  assert.doesNotMatch(JSON.stringify(result), /shop.example/);
+});
+
+test("buttonless search gives Enter guidance without writing or submitting", async t => {
+  const { call, read, mirror } = await fixture(t);
+  await mirror.locator('[ref="submit"]').evaluate(node => node.remove());
+  const args = { ref: "query", submitRef: "stale", text: "do not insert" };
+  const result = await call("search", args);
+  const error = JSON.parse(result.content[0].text);
+  assert.equal(error.error, "AGENT_SEARCH_REQUIRES_ENTER");
+  assert.equal(error.execution, "not-dispatched");
+  assert.equal(await mirror.locator('[ref="query"]').inputValue(), "VALUE_SECRET");
+  assert.equal(await mirror.evaluate(() => window.submissions), undefined);
+  await read("input", { ref: "query", text: "book" });
+  await read("press_key", { ref: "query", key: "Enter" });
+  assert.equal(await mirror.evaluate(() => window.submissions), 1);
+});
+
+test("one-hour sleep is accepted and can be cancelled immediately", async t => {
+  const { client, bridge } = await fixture(t);
+  const sleep = (await client.listTools()).tools.find(tool => tool.name === "sleep");
+  assert.equal(sleep.inputSchema.properties.milliseconds.maximum, 3600000);
+  const abort = new AbortController();
+  const pending = bridge.call(sleep, { milliseconds: 3600000 }, abort.signal);
+  abort.abort();
+  assert.match((await pending).content[0].text, /AGENT_CANCELLED/);
 });

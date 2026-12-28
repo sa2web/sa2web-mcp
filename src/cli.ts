@@ -57,6 +57,12 @@ try {
 }
 
 async function runCommand({ command, positional, options }: ParsedCli): Promise<string | undefined> {
+  if (command === "sleep") {
+    const args = options.json === undefined
+      ? { milliseconds: numberOption(options, "ms") }
+      : parseJsonObject(stringOption(options, "json") ?? "{}");
+    return callText("sleep", args);
+  }
   if (options.json !== undefined && command !== "screenshot" && webAgentTools.some(tool => tool.name === command)) {
     await maybeOpen([], options);
     return callText(command, parseJsonObject(stringOption(options, "json") ?? "{}"));
@@ -348,7 +354,12 @@ function locatorArgs(positional: string[], options: CliOptions): Record<string, 
 }
 
 async function callText(name: string, args: Record<string, unknown> = {}): Promise<string> {
-  const result = await client.callTool({ name, arguments: dropUndefined(args) });
+  // Keep the SDK's normal deadline for all other tools.
+  const waitMs = args.milliseconds;
+  const options = name === "sleep" && typeof waitMs === "number" && waitMs > 50_000
+    ? { timeout: waitMs + 10_000 }
+    : undefined;
+  const result = await client.callTool({ name, arguments: dropUndefined(args) }, undefined, options);
   const text = toolContent(result).find((item) => item.type === "text")?.text ?? "";
   if ((result as { isError?: boolean }).isError) throw new Error(text || `${name} failed.`);
   return text;
@@ -514,7 +525,8 @@ Usage:
   sa2 open --target-id workspace:123
   sa2 overview [--ref <ref> | --selector <css>]
   sa2 find <literal-text> [--role <role>]
-  sa2 page_overview | page_read | page_rank | page_snapshot | page_retrieve | page_find [--json <object>]
+  sa2 get_page_url | page_overview | page_read | page_rank | page_snapshot | page_retrieve | page_find [--json <object>]
+  sa2 sleep [--ms <milliseconds>]
   sa2 canvas_capture | dom | search | set_checked | select_option | move_mouse | drag [--json <object>]
   sa2 snapshot [--url <url> | --target-id <id>] [--filter <css>]
   sa2 text [--url <url>] [--selector <css>]

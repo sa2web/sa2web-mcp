@@ -6,7 +6,7 @@ import { agentPointerPosition, agentPointerTarget } from "./reader/AgentPointer.
 import { isAgentEditable } from "./reader/AgentEditable.js";
 import { resolveAgentSelector } from "./reader/AgentSelectors.js";
 import { agentScrollTarget } from "./reader/AgentScrollTarget.js";
-import { isAssociatedSearchSubmit, relatedQueryGroup } from "./reader/AgentSearchTargets.js";
+import { isAssociatedSearchSubmit, isSingleFieldEnterForm, relatedQueryGroup } from "./reader/AgentSearchTargets.js";
 import { assertAgentFieldKey, canSendCanvasKey, dispatchAgentKey } from "./reader/AgentKeyboard.js";
 
 /** Runs only inside the filtered RBI frame. Reuses DOM readers, never the Web app's Agent client. */
@@ -200,6 +200,7 @@ export class PageRuntime {
   }
 
   private checkSearch(field: Element, args: Record<string, unknown>): void {
+    if (isSingleFieldEnterForm(field)) throw new Error("AGENT_SEARCH_REQUIRES_ENTER");
     const submit = this.element(args.submitRef);
     if (!["button", "link"].includes(this.role(submit)) || submit.matches(":disabled,[aria-disabled=true]")) {
       throw new Error("AGENT_SEARCH_SUBMIT_REQUIRED");

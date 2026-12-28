@@ -4,6 +4,7 @@ import type { ElementHandle, Frame, Page } from "playwright";
 import type { WebAgentToolDefinition } from "../tools/web-agent-schema.js";
 import type { PageRuntime } from "./page-runtime.js";
 import { captureWebScreenshot } from "./web-screenshot.js";
+import { readPageUrl } from "./web-page-url.js";
 
 type ToolResult = {
   content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>;
@@ -73,6 +74,11 @@ export class WebAgentClient {
       }
       const frame = await this.frame(page);
       signal?.throwIfAborted();
+      if (name === "get_page_url") {
+        const url = await readPageUrl(page, new URL(this.origin).origin, this.timeoutMs, signal);
+        if (frame.isDetached()) throw new Error("AGENT_PAGE_CHANGED");
+        return this.text({ url });
+      }
       if (name === "screenshot") {
         const data = await captureWebScreenshot(page, frame, args, this.timeoutMs, signal);
         return { content: [{ type: "image", data, mimeType: "image/png" }] };
@@ -96,6 +102,15 @@ export class WebAgentClient {
       // Playwright errors may contain field values. Return only known codes, never the call log.
       const message = cause instanceof Error ? cause.message : "";
       const code = signal?.aborted ? "AGENT_CANCELLED" : message.match(/\b(?:AGENT|SA2|DLP)_[A-Z_]+\b/)?.[0] ?? "SA2_WEB_TOOL_INTERRUPTED";
+      if (definition.name === "get_page_url") {
+        return this.text({ error: code, instruction: "No URL was returned. Do not infer or reconstruct a protected address." }, true);
+      }
+      if (code === "AGENT_SEARCH_REQUIRES_ENTER") {
+        return this.text({
+          error: code, execution: "not-dispatched", fieldRef: args.ref,
+          instruction: "This single-field form has no submit button. Verify or fill the intended query with input, then use press_key Enter on the same field for an authorized search."
+        }, true);
+      }
       return this.text({
         error: code,
         instruction: "Observe the current page before retrying. An input or action may already have been dispatched; never replay an unconfirmed submission."

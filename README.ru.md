@@ -1,60 +1,87 @@
 ﻿# SA2WEB MCP
 
-Языки: [English](README.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [Français](README.fr.md) | [Español](README.es.md) | Русский
+[English](README.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Español](README.es.md) | Русский
 
-Проект публикует DOM-based удаленный браузер SA2 как MCP tools для Claude Code, Cursor, Windsurf, opencode, Hermes Agent, OpenClaw и других агентов.
+Sa2web MCP позволяет ИИ-агентам управлять браузерной системой Sa2web через Playwright и работать в доступных им рабочих пространствах.
 
-Целевой сайт отображается внутри `iframe#rbi-frame`. Инструменты `browser_snapshot`, `browser_extract_text`, `browser_click`, `browser_type` и `browser_wait` по умолчанию работают внутри этого iframe.
+## Установка в рабочей среде
 
-## Рекомендуемый поток
-
-```text
-sa2_help
-  -> sa2_list_available_targets
-  -> sa2_open_target
-  -> browser_snapshot или browser_extract_text
-  -> browser_click / browser_type / browser_press / browser_wait
-```
-
-Открыть публичный URL:
-
-```json
-{
-  "type": "cloud",
-  "url": "https://example.com"
-}
-```
-
-Для SaaS, рабочих пространств и внутренних сайтов сначала вызовите `sa2_list_available_targets`, затем передайте `targetId` в `sa2_open_target`.
-
-## Установка
-
-После публикации пакета в npm пользователи могут установить его глобально, чтобы `sa2`, `sa2-browser` и `sa2-mcp` были доступны в PATH:
+Установите Node.js и npm на компьютере, где будет работать сервер MCP. Установите Chromium от имени пользователя, который будет запускать службу.
 
 ```bash
 npm install -g @sa2web/mcp
-npx playwright install chromium --with-deps
+npx playwright install chromium
 ```
 
-Если вы устанавливаете из локального checkout, сначала соберите проект, затем установите текущую папку глобально:
+Если клиент использует `mcpServers`, зарегистрируйте `sa2-mcp` как локальный сервер stdio. Замените URL в примере адресом входа, который администратор выдал агенту.
+
+```json
+{
+  "mcpServers": {
+    "sa2": {
+      "command": "sa2-mcp",
+      "env": {
+        "SA2_LOGIN_URL": "https://sa2web.example.com/agent/login?clientId=CLIENT_ID&clientSecret=CLIENT_SECRET",
+        "SA2_HEADLESS": "true",
+        "SA2_IGNORE_HTTPS_ERRORS": "false",
+        "SA2_LOG_LEVEL": "warn"
+      }
+    }
+  }
+}
+```
+
+Передавайте `SA2_LOGIN_URL` через хранилище секретов клиента. Не сохраняйте учётные данные в репозитории. Оставьте проверку сертификатов TLS включённой. Чтобы видеть окно браузера, задайте `SA2_HEADLESS` значение `false`.
+
+## Подключение и выбор рабочего пространства
+
+Переподключите сервер и вызовите `sa2_help`. В результатах `sa2_list_available_targets` найдите запись по названию сайта и имени учётной записи. Передайте её `targetId` в `sa2_open_target`. Замените идентификатор в примере своим.
+
+```json
+{"targetId":"workspace:34"}
+```
+
+```json
+{"type":"cloud","url":"https://example.com"}
+```
+
+Командная строка использует те же переменные окружения. Для сохранения сеанса между командами запустите `sa2 shell`.
 
 ```bash
-npm install
-npx playwright install chromium --with-deps
-npm run build
-npm install -g .
+sa2 targets
+sa2 open --target-id workspace:34
+sa2 shell
 ```
 
-Обычный `npm install` устанавливает только зависимости текущего checkout; он не добавляет команды самого пакета в глобальный PATH. Для разработки после `npm run build` также можно использовать `npm link`.
+## Работа со страницей и загрузка файлов
 
-## Конфигурация
+**Чтение и снимки экрана**
 
-Шаблоны MCP для разных платформ: [configs/README.ru.md](configs/README.ru.md).
+`get_page_url`, `page_overview`, `page_read`, `page_rank`, `page_snapshot`, `page_retrieve`, `page_find`, `snapshot`, `dom`, `screenshot`, `canvas_capture`
 
-Origin удаленного браузера выводится из `SA2_LOGIN_URL`. `SA2_REMOTE_BROWSER_PREFIX` и `SA2_REMOTE_BROWSER_BASE_URL` не нужны.
+**Действия**
 
-## Обновление шаблонов
+`click`, `press_key`, `search`, `input`, `paste`, `set_checked`, `select_option`, `scroll`, `move_mouse`, `drag`
 
-```bash
-node scripts/update-configs.mjs -login-url "https://www.test7878.com/agent/login?clientId=xxx&clientSecret=yyy"
+**Навигация и ожидание**
+
+`go_url`, `back`, `forward`, `reload`, `sleep`
+
+Откройте обзор через `page_overview` и найдите элемент с помощью `page_read` или `page_find`. Передайте его `ref` в `click` или `input`. После перехода на другую страницу получите новые ссылки на элементы.
+
+При наличии разрешения `screenshot` возвращает изображение PNG. Перед ответом на `get_page_url` движок проверяет права на копирование и правила DLP. При шифровании URL инструмент скрыт.
+
+Для `browser_file_upload` укажите путь, доступный серверу MCP, и CSS-селектор или ссылку вида `e1` из `browser_snapshot`. После подтверждения движка проверьте отправку на самом сайте. Код `RBI_UPLOAD_BLOCKED` означает блокировку по правилам безопасности.
+
+```json
+{"selector":"input[type=file]","path":"/data/example.png"}
 ```
+
+## Чат и помощь пользователя
+
+Узнайте список разрешённых адресатов через `sa2_list_communication_targets` и отправьте уведомление через `sa2_chat_send_message`. Сам выбор адресата для согласования не даёт разрешения на операцию.
+
+Запросите помощь через `sa2_request_handoff`. Перед продолжением убедитесь через `sa2_request_get`, что пользователь подтвердил завершение работы.
+Чтобы дождаться ответа, вызовите `sa2_request_wait`. Чтобы отменить ожидающий запрос, вызовите `sa2_request_cancel`.
+
+[Настройка](configs/README.ru.md) · [Руководство](docs/AGENT_USAGE.ru.md) · [OpenCode](docs/OPENCODE_USAGE.ru.md) · [Помощь пользователя](docs/HUMAN_HANDOFF.md)

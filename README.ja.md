@@ -1,60 +1,87 @@
 ﻿# SA2WEB MCP
 
-言語: [English](README.md) | [中文](README.zh.md) | 日本語 | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
+[English](README.md) | [中文](README.zh.md) | 日本語 | [한국어](README.ko.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
 
-このプロジェクトは、DOM ベースの SA2 リモートブラウザを MCP tools として公開します。Claude Code、Cursor、Windsurf、opencode、Hermes Agent、OpenClaw などのエージェントから利用できます。
+Sa2web MCP は Playwright を通じてブラウザーシステムを操作し、エージェントが許可されたワークスペースで作業できるようにします。
 
-ターゲットサイトは `iframe#rbi-frame` 内に表示されます。`browser_snapshot`、`browser_extract_text`、`browser_click`、`browser_type`、`browser_wait` はこの iframe を優先して操作します。
+## 本番環境への導入
 
-## 推奨フロー
-
-```text
-sa2_help
-  -> sa2_list_available_targets
-  -> sa2_open_target
-  -> browser_snapshot または browser_extract_text
-  -> browser_click / browser_type / browser_press / browser_wait
-```
-
-公開 URL を開く:
-
-```json
-{
-  "type": "cloud",
-  "url": "https://example.com"
-}
-```
-
-SaaS、ワークスペース、内部サイトを開く場合は、先に `sa2_list_available_targets` を呼び、返された `targetId` を `sa2_open_target` に渡します。
-
-## インストール
-
-npm に公開済みの場合、通常利用では `sa2`、`sa2-browser`、`sa2-mcp` が PATH から実行できるようにグローバルインストールします。
+MCP サーバーを実行するマシンに Node.js と npm を用意し、サービスの実行ユーザーで Chromium をインストールします。
 
 ```bash
 npm install -g @sa2web/mcp
-npx playwright install chromium --with-deps
+npx playwright install chromium
 ```
 
-ローカル checkout から使う場合は、先にビルドしてから現在のフォルダをグローバルインストールします。
+`mcpServers` を使うクライアントでは `sa2-mcp` をローカルの stdio サーバーとして登録します。例の URL を管理者が発行したエージェント用ログイン URL に置き換えてください。
+
+```json
+{
+  "mcpServers": {
+    "sa2": {
+      "command": "sa2-mcp",
+      "env": {
+        "SA2_LOGIN_URL": "https://sa2web.example.com/agent/login?clientId=CLIENT_ID&clientSecret=CLIENT_SECRET",
+        "SA2_HEADLESS": "true",
+        "SA2_IGNORE_HTTPS_ERRORS": "false",
+        "SA2_LOG_LEVEL": "warn"
+      }
+    }
+  }
+}
+```
+
+`SA2_LOGIN_URL` はクライアントのシークレット管理機能で渡し、認証情報をリポジトリに保存しないでください。TLS 証明書の検証は有効にしておきます。画面を表示するには `SA2_HEADLESS` を `false` にします。
+
+## 接続とワークスペースの選択
+
+再接続後、`sa2_help` で接続を確認します。`sa2_list_available_targets` の一覧でサイト名とアカウント名の両方を確認し、該当する `targetId` を `sa2_open_target` に渡します。下の ID は例です。
+
+```json
+{"targetId":"workspace:34"}
+```
+
+```json
+{"type":"cloud","url":"https://example.com"}
+```
+
+コマンドラインでも同じ環境変数を使います。`sa2 shell` でセッションを維持できます。
 
 ```bash
-npm install
-npx playwright install chromium --with-deps
-npm run build
-npm install -g .
+sa2 targets
+sa2 open --target-id workspace:34
+sa2 shell
 ```
 
-通常の `npm install` は現在の checkout の依存関係だけをインストールし、このパッケージ自身のコマンドをグローバル PATH には追加しません。開発時は `npm run build` の後に `npm link` を使っても構いません。
+## ページ操作とファイルのアップロード
 
-## 設定
+**読み取りと画面取得**
 
-プラットフォーム別の MCP テンプレートは [configs/README.ja.md](configs/README.ja.md) を参照してください。
+`get_page_url`, `page_overview`, `page_read`, `page_rank`, `page_snapshot`, `page_retrieve`, `page_find`, `snapshot`, `dom`, `screenshot`, `canvas_capture`
 
-`SA2_LOGIN_URL` からリモートブラウザの origin を自動推定します。`SA2_REMOTE_BROWSER_PREFIX` と `SA2_REMOTE_BROWSER_BASE_URL` は不要です。
+**操作**
 
-## 一括更新
+`click`, `press_key`, `search`, `input`, `paste`, `set_checked`, `select_option`, `scroll`, `move_mouse`, `drag`
 
-```bash
-node scripts/update-configs.mjs -login-url "https://www.test7878.com/agent/login?clientId=xxx&clientSecret=yyy"
+**移動と待機**
+
+`go_url`, `back`, `forward`, `reload`, `sleep`
+
+`page_overview` で全体を把握し、`page_read` または `page_find` で要素を探します。取得した `ref` を `click` や `input` に渡します。ページ遷移後は再取得してください。
+
+`screenshot` は権限がある場合に PNG を返します。`get_page_url` は Engine のコピー権限と DLP の確認を受けます。URL が暗号化されている場合、このツールは表示されません。
+
+`browser_file_upload` には MCP サーバーから読めるファイルのパスと、CSS セレクターまたは `browser_snapshot` の `e1` 形式の参照を指定します。Engine の受け付け後、送信先で完了を確認します。`RBI_UPLOAD_BLOCKED` はポリシーによる拒否です。
+
+```json
+{"selector":"input[type=file]","path":"/data/example.png"}
 ```
+
+## チャットと有人対応
+
+`sa2_list_communication_targets` で許可された宛先を調べ、`sa2_chat_send_message` で通知します。承認用の宛先を選んでも承認は得られません。
+
+人の操作が必要な場合は `sa2_request_handoff` で依頼し、`sa2_request_get` で完了を確認してから続行します。
+依頼の結果を待つには `sa2_request_wait`、保留中の依頼を取り消すには `sa2_request_cancel` を使います。
+
+[クライアント設定](configs/README.ja.md) · [操作ガイド](docs/AGENT_USAGE.ja.md) · [OpenCode](docs/OPENCODE_USAGE.ja.md) · [有人対応](docs/HUMAN_HANDOFF.md)

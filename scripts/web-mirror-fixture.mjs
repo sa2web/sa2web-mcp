@@ -4,7 +4,7 @@ import http from "node:http";
 const shell = `<html><body>
   OUTSIDE_SECRET
   <form onsubmit="event.preventDefault();window.navigated=this.querySelector('input').value">
-    <input id="url-bar">
+    <input id="url-bar" data-sa-page-url="available" value="https://draft.example.test/">
   </form>
   <button id="btn-back">Back</button><button id="btn-forward">Forward</button><button id="btn-reload">Reload</button>
   <button id="browser-screenshot">Screenshot</button>
@@ -13,6 +13,27 @@ const shell = `<html><body>
     Object.defineProperty(window,"saBrowserMcp",{get(){throw Error("BUILTIN_MCP_MUST_NOT_BE_USED")}});
     window.captures = [];
     window.actions = [];
+    const address = document.querySelector("#url-bar");
+    window.committedUrl = "https://shop.example.test/products?id=2#details";
+    window.urlReads = 0;
+    window.setProtected = protectedPage => {
+      address.dataset.saPageUrl = protectedPage ? "protected" : "available";
+      window.dispatchEvent(new Event("sa-page-url-policy"));
+    };
+    address.addEventListener("sa-read-page-url", event => {
+      window.urlReads++;
+      event.detail.result = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          if (window.urlError) reject(Error(window.urlError));
+          else resolve({ url: window.committedUrl });
+        }, window.urlDelay ?? 0);
+        event.detail.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+      });
+    });
+    address.form.addEventListener("submit", () => {
+      window.committedUrl = address.value;
+      window.setProtected(address.value === "https://protected.example.test/");
+    });
     for (const button of document.querySelectorAll('[id^=btn-]')) button.onclick = () => actions.push(button.id);
     document.querySelector("#browser-screenshot").onclick = () => {
       const dialog = document.createElement("dialog");

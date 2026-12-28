@@ -57,6 +57,16 @@ export const AGENT_CANVAS_KEY_CODES = {
 
 export const webAgentTools: readonly WebAgentToolDefinition[] = [
   {
+    "name": "get_page_url",
+    "description": "Return {url} for the committed HTTP(S) main page of the associated browser window. Use it to confirm a destination after navigation or capture the current page's link. No arguments. URL user info is omitted.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "page_overview",
     "description": "Return the filtered page (or the region scopeRef/scopeSelector) as an indented outline: one line per landmark, heading, text block, record and control, with [ref=...] on targetable elements. To fit the budget, long lists show their first items and low-priority regions are collapsed; each summary names the page_snapshot call that expands it. Editable values are never shown.",
     "inputSchema": {
@@ -417,7 +427,7 @@ export const webAgentTools: readonly WebAgentToolDefinition[] = [
   },
   {
     "name": "press_key",
-    "description": "Press a key in an editable field or on the last clicked canvas. Canvas actions use the established page focus and never synthesize a click. Use Enter when the user requests keyboard submission; no text is replaced and no submit button is clicked. Inspect the resulting page before claiming success. Never replay an unconfirmed submission blindly.",
+    "description": "Press a key in an editable field or on the last clicked canvas. Canvas actions use the established page focus and never synthesize a click. Use Enter for an authorized keyboard submission, such as a single-line search field without a separate submit control. No text is replaced and no submit button is clicked. Inspect the resulting page before claiming success. Never replay an unconfirmed submission blindly.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -486,7 +496,7 @@ export const webAgentTools: readonly WebAgentToolDefinition[] = [
   },
   {
     "name": "search",
-    "description": "Submit a query using an observed editable field ref and its associated submitRef. For one-field search, text replaces keywords before submitting. For multi-field queries, prepare the required fields, then omit text to submit their values unchanged. Never combine separate field values into the site-wide search box.",
+    "description": "Submit a query using an observed editable field ref and its associated submitRef. For one-field search, text replaces keywords before submitting. For multi-field queries, prepare the required fields, then omit text to submit their values unchanged. If the intended search form has no separate submit control, verify the input and use press_key Enter on the same field. Never pass an unrelated link or combine separate field values into the site-wide search box.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -732,15 +742,15 @@ export const webAgentTools: readonly WebAgentToolDefinition[] = [
   },
   {
     "name": "sleep",
-    "description": "Wait briefly for an asynchronous page update, then observe again. Waiting is not evidence of change or task completion. Prefer existing navigation/update signals; do not repeatedly sleep without new evidence.",
+    "description": "Wait for an asynchronous page update, then observe again. Waiting is not evidence of change or task completion. Prefer existing navigation/update signals; do not repeatedly sleep without new evidence.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "milliseconds": {
           "type": "number",
           "minimum": 100,
-          "maximum": 10000,
-          "description": "Wait duration in milliseconds; default 1000, maximum 10000."
+          "maximum": 3600000,
+          "description": "Wait duration in milliseconds; default 1000, maximum 3600000 (one hour)."
         }
       },
       "required": [],

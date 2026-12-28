@@ -6,6 +6,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { Browser, BrowserContext, CDPSession, chromium, devices, Dialog, firefox, Frame, Locator, Page, webkit } from "playwright";
 import { z } from "zod";
 import { WebAgentClient } from "./browser/web-agent-client.js";
+import { uploadFiles } from "./browser/file-upload.js";
+import { watchPageUrlPolicy } from "./browser/web-page-url.js";
 import { registerWebAgentTools } from "./tools/web-agent.js";
 import { Sa2ChatClient } from "./api/sa2-chat-client.js";
 import { registerCommunicationTools } from "./tools/communication.js";
@@ -236,6 +238,8 @@ type SaasSite = {
   cateName?: string;
 };
 
+type WorkspaceCategory = { workspaceList: WorkspaceSite[] };
+
 type WorkspaceSite = {
   id?: number;
   name?: string;
@@ -273,14 +277,16 @@ type ListedTarget = {
   raw: unknown;
 };
 
-const DEFAULT_BASE_URL = "https://www.test7878.com";
-
+// The admin app and the RBI shell can run on separate ports in development.
+const loginUrl = process.env.SA2_LOGIN_URL?.trim();
+const baseUrl = process.env.SA2_BASE_URL?.trim();
 const config = {
-  baseUrl: inferBaseUrl(process.env.SA2_LOGIN_URL) ?? DEFAULT_BASE_URL,
-  loginUrl: process.env.SA2_LOGIN_URL,
+  rbiOrigin: inferBaseUrl(baseUrl || loginUrl) ?? "",
+  adminOrigin: inferBaseUrl(loginUrl || baseUrl) ?? "",
+  loginUrl,
   loginRedirectPath: process.env.SA2_LOGIN_REDIRECT_PATH ?? "/app/login",
   loginRedirectWaitMs: parseInteger(process.env.SA2_LOGIN_REDIRECT_WAIT_MS, 8000),
-  rbiFrameSelector: process.env.SA2_RBI_FRAME_SELECTOR ?? "#rbi-frame",
+  rbiFrameSelector: process.env.SA2_RBI_FRAME_SELECTOR?.trim() || "#rbi-frame",
   rbiFrameWaitMs: parseInteger(process.env.SA2_RBI_FRAME_WAIT_MS, 5000),
   rbiFrameContentWaitMs: parseInteger(process.env.SA2_RBI_FRAME_CONTENT_WAIT_MS, 15000),
   autoLoginBeforeNavigate: parseBoolean(process.env.SA2_AUTO_LOGIN_BEFORE_NAVIGATE, true),
@@ -336,7 +342,7 @@ const server = new McpServer({
 });
 
 const chatClient = new Sa2ChatClient(
-  config.baseUrl,
+  config.adminOrigin,
   async () => {
     const currentPage = await ensurePage();
     return currentPage.context().request;
@@ -352,7 +358,9 @@ const chatClient = new Sa2ChatClient(
   },
   config.actionTimeoutMs
 );
-registerWebAgentTools(server, new WebAgentClient(ensurePage, config.baseUrl, config.rbiFrameSelector, config.actionTimeoutMs));
+const updatePageUrlTool = registerWebAgentTools(
+  server, new WebAgentClient(ensurePage, config.rbiOrigin, config.rbiFrameSelector, config.actionTimeoutMs)
+);
 registerCommunicationTools(server, chatClient);
 registerHandoffTools(
   server,
@@ -374,6 +382,7 @@ server.tool(
         "After opening a target, call page_overview for the filtered page outline and observed refs. Use page_read, page_snapshot, page_find, page_retrieve, or page_rank for focused reading.",
         "When requested, use screenshot for a filtered PNG of the shared viewport or a single ref or selector. Never retry a denied capture with a legacy tool.",
         "Use go_url, back, forward and reload for the current remote window. Observe again to obtain fresh refs after navigation.",
+        "When available, get_page_url returns the committed remote HTTP(S) address. Respect URL protection and never infer a missing address from the shell.",
         "Use click, input, paste, press_key, search, set_checked, select_option, scroll, move_mouse, and drag with refs from the Web Agent tools. canvas_capture captures one observed canvas. Never mix these refs with legacy browser_snapshot refs."
       ],
       examples: {
@@ -414,7 +423,7 @@ server.tool(
   "sa2_open_target",
   "Open any SA2 target with one tool. For public websites use type=cloud and url. Saved targets can be opened by targetId or by type plus name; name matching is case-insensitive.",
   {
-    targetId: z.string().optional().describe("Stable id returned by sa2_list_available_targets, such as saas:12, workspace:34, or inner:56."),
+    targetId: z.string().optional().describe("Stable id returned by sa2_list_available_targets, such as saas:12, workspace:34, or inner:56. For a named workspace, match both site and username in the label. Never substitute a direct URL for workspace access."),
     type: z.enum(["cloud", "saas", "workspace", "inner"]).optional().describe("Use cloud for arbitrary public URLs, or saas/workspace/inner for saved targets."),
     id: z.number().optional().describe("Saved target id. For workspace this means account id."),
     name: z.string().optional().describe("Optional saved target name when id/targetId is unknown."),
@@ -532,7 +541,7 @@ server.tool(
 );
 
 server.tool("browser_list_workspaces", "Advanced compatibility tool. List all workspace sites and accounts from /api/v1/home/multis. Prefer sa2_list_available_targets.", {}, async () => {
-  const result = await browserApiGet<WorkspaceSite[]>("/api/v1/home/multis");
+  const result = await browserApiGet<WorkspaceCategory[]>("/api/v1/home/multis");
   return jsonResult({
     recoveredLogin: result.recoveredLogin,
     raw: result.data,
@@ -550,7 +559,7 @@ server.tool(
     waitUntil: z.enum(["load", "domcontentloaded", "networkidle"]).default("domcontentloaded")
   },
   async ({ accountId, siteId, username, waitUntil }: { accountId?: number; siteId?: number; username?: string; waitUntil: WaitUntil }) => {
-    const accounts = flattenWorkspaceAccounts((await browserApiGet<WorkspaceSite[]>("/api/v1/home/multis")).data);
+    const accounts = flattenWorkspaceAccounts((await browserApiGet<WorkspaceCategory[]>("/api/v1/home/multis")).data);
     const account = findWorkspaceAccount(accounts, accountId, siteId, username);
     if (!account.id || !account.url) throw new Error(`Matched workspace account is missing id or url: ${JSON.stringify(account)}`);
     const result = await openRemoteUrl(buildRemoteUrlFromParams({ multi: account.id }, account.url), waitUntil);
@@ -988,23 +997,23 @@ server.tool(
 
 server.tool(
   "browser_file_upload",
-  "Upload files through a file input by ref or selector.",
+  "Upload local files to an RBI file input by browser_snapshot ref or selector. Waits for Engine confirmation. Verify any final submission on the destination site separately.",
   {
     ref: z.string().optional(),
     selector: z.string().optional(),
     paths: z.array(z.string()).optional(),
     path: z.string().optional()
   },
-  async ({ ref, selector, paths, path }: { ref?: string; selector?: string; paths?: string[]; path?: string }) => {
+  async ({ ref, selector, paths, path }: { ref?: string; selector?: string; paths?: string[]; path?: string }, { signal }) => {
     const files = paths ?? (path ? [path] : undefined);
     if (!files?.length) throw new Error("Provide path or paths.");
     const p = await ensurePage();
     const rootFrame = await getRequiredRbiFrame(p);
     const locator = await resolveLocator(rootFrame, { ref, selector });
     if (!locator) throw new Error("Provide ref or selector for a file input.");
-    return textResult(
-      await runActionWithDialog(p, () => locator.setInputFiles(files, { timeout: config.actionTimeoutMs }), `Uploaded ${files.length} file${files.length === 1 ? "" : "s"}.`)
-    );
+    if (pendingDialog) return textResult(dialogOpenedText("Dialog already open.", pendingDialog));
+    await uploadFiles(locator, files, config.actionTimeoutMs, signal);
+    return textResult(`Uploaded ${files.length} file${files.length === 1 ? "" : "s"}.`);
   }
 );
 
@@ -1032,7 +1041,7 @@ server.tool(
     rtf?: string;
     paths?: string[];
     path?: string;
-  }) => {
+  }, { signal }) => {
     const paths = uniqueStrings([...(args.paths ?? []), ...(args.path ? [args.path] : [])]);
     if (args.text === undefined && args.html === undefined && args.rtf === undefined && paths.length === 0) {
       throw new Error("Provide at least one of text, html, rtf, path, or paths.");
@@ -1059,19 +1068,20 @@ server.tool(
       (element) => element.tagName.toLowerCase() === "input" && (element as HTMLInputElement).type.toLowerCase() === "file"
     );
 
+    if (isFileInput && paths.length > 0) {
+      if (pendingDialog) return textResult(dialogOpenedText("Dialog already open.", pendingDialog));
+      await uploadFiles(locator, paths, config.actionTimeoutMs, signal);
+      return jsonResult({
+        action: "pasted",
+        mode: "file-input",
+        fileCount: paths.length,
+        types: ["Files"],
+        fallbackApplied: false
+      });
+    }
+
     let pasteResult: Record<string, unknown> | undefined;
     const action = async () => {
-      if (isFileInput && paths.length > 0) {
-        await locator.setInputFiles(paths, { timeout: config.actionTimeoutMs });
-        pasteResult = {
-          mode: "file-input",
-          fileCount: paths.length,
-          types: ["Files"],
-          fallbackApplied: false
-        };
-        return;
-      }
-
       const files = await loadClipboardFiles(paths);
       pasteResult = await dispatchPaste(locator, {
         text: args.text,
@@ -1284,12 +1294,27 @@ server.tool("browser_close", "Close the current Playwright browser session.", {}
   return textResult("Closed browser session.");
 });
 
+// Linux browsers may drop non-ASCII file paths when launched by a stdio
+// client with no locale or the ASCII-only C locale. Keep the parent untouched.
+function browserEnvironment(): NodeJS.ProcessEnv | undefined {
+  if (process.platform !== "linux") return undefined;
+  const { LC_ALL, LC_CTYPE, LANG } = process.env;
+  const locale = LC_ALL || LC_CTYPE || LANG;
+  if (locale && /utf-?8/i.test(locale)) return undefined;
+  const env = { ...process.env };
+  if (LC_ALL) env.LC_ALL = "C.UTF-8";
+  else if (LC_CTYPE || LANG) env.LC_CTYPE = "C.UTF-8";
+  else env.LANG = "C.UTF-8";
+  return env;
+}
+
 async function ensurePage(): Promise<Page> {
+  const origin = requireBaseUrl();
   if (!browser) {
     const launcher = config.browserName === "firefox" ? firefox : config.browserName === "webkit" ? webkit : chromium;
     browserLogger.info("Launching browser", { browser: config.browserName, headless: config.headless });
     try {
-      browser = await launcher.launch({ headless: config.headless });
+      browser = await launcher.launch({ headless: config.headless, env: browserEnvironment() });
       browser.on("disconnected", () => browserLogger.warn("Browser disconnected"));
       browserLogger.info("Browser launched", { browser: config.browserName });
     } catch (error) {
@@ -1317,6 +1342,7 @@ async function ensurePage(): Promise<Page> {
     await deviceCdpSession?.detach().catch(() => undefined);
     resetDeviceEmulationState();
     page = await context.newPage();
+    await watchPageUrlPolicy(page, origin, updatePageUrlTool);
     browserLogger.debug("Browser page created");
   }
   if (dialogPage !== page) {
@@ -1340,7 +1366,7 @@ function buildCloudBrowseUrl(targetUrl: string, surf: string): string {
 }
 
 function buildRemoteUrlFromParams(params: Record<string, string | number>, targetUrl: string): string {
-  const url = new URL("/", config.baseUrl);
+  const url = new URL("/", requireBaseUrl());
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
   url.searchParams.set("_d", targetUrl);
   return url.toString();
@@ -1385,8 +1411,8 @@ async function ensureAppLoggedIn(): Promise<Page> {
     await openLoginPage(p, "domcontentloaded");
   }
 
-  if (!p.url().startsWith(config.baseUrl) || urlMatchesLoginRedirect(p.url())) {
-    await p.goto(new URL("/app/index", config.baseUrl).toString(), {
+  if (new URL(p.url()).origin !== config.adminOrigin || urlMatchesLoginRedirect(p.url())) {
+    await p.goto(new URL("/app/index", config.adminOrigin).toString(), {
       waitUntil: "domcontentloaded",
       timeout: config.navigationTimeoutMs
     });
@@ -1394,7 +1420,7 @@ async function ensureAppLoggedIn(): Promise<Page> {
 
   if (urlMatchesLoginRedirect(p.url()) && config.loginUrl) {
     await openLoginPage(p, "domcontentloaded");
-    await p.goto(new URL("/app/index", config.baseUrl).toString(), {
+    await p.goto(new URL("/app/index", config.adminOrigin).toString(), {
       waitUntil: "domcontentloaded",
       timeout: config.navigationTimeoutMs
     });
@@ -1414,7 +1440,7 @@ async function browserApiGet<T>(path: string): Promise<ApiGetResult<T>> {
     apiLogger.warn("API request requires login recovery", { path, status: result.status });
     if (!config.loginUrl) throw new Error(`API ${path} returned ${result.status}; SA2_LOGIN_URL is not configured.`);
     await openLoginPage(p, "domcontentloaded");
-    await p.goto(new URL("/app/index", config.baseUrl).toString(), {
+    await p.goto(new URL("/app/index", config.adminOrigin).toString(), {
       waitUntil: "domcontentloaded",
       timeout: config.navigationTimeoutMs
     });
@@ -1461,7 +1487,7 @@ async function resolveSurfName(requested?: string): Promise<string> {
 async function listAvailableTargets() {
   const freebrowse = await browserApiGet<FreeBrowseResponse>("/api/v1/home/freebrowse");
   const saas = await browserApiGet<SaasCategory[]>("/api/v1/home/saas");
-  const workspaces = await browserApiGet<WorkspaceSite[]>("/api/v1/home/multis");
+  const workspaces = await browserApiGet<WorkspaceCategory[]>("/api/v1/home/multis");
   const inner = await browserApiGet<InnerSite[]>("/api/v1/home/innerSites");
 
   const saasSites = flattenSaasSites(saas.data);
@@ -1631,7 +1657,7 @@ async function openWorkspaceTarget(
   waitUntil: WaitUntil,
   targetId?: string
 ) {
-  const accounts = flattenWorkspaceAccounts((await browserApiGet<WorkspaceSite[]>("/api/v1/home/multis")).data);
+  const accounts = flattenWorkspaceAccounts((await browserApiGet<WorkspaceCategory[]>("/api/v1/home/multis")).data);
   const account = findWorkspaceAccount(accounts, accountId, siteId, username);
   if (!account.id || !account.url) throw new Error(`Matched workspace account is missing id or url: ${JSON.stringify(account)}`);
   const result = await openRemoteUrl(buildRemoteUrlFromParams({ multi: account.id }, account.url), waitUntil);
@@ -1668,8 +1694,14 @@ function flattenSaasSites(categories: SaasCategory[]): Array<SaasSite & { catego
   );
 }
 
-function flattenWorkspaceAccounts(sites: WorkspaceSite[]): Array<WorkspaceAccount & { workspaceId?: number; workspaceName?: string; workspaceUrl?: string }> {
-  return (sites ?? []).flatMap((site) =>
+function flattenWorkspaceAccounts(categories: WorkspaceCategory[]): Array<WorkspaceAccount & { workspaceId?: number; workspaceName?: string; workspaceUrl?: string }> {
+  const sites = categories.flatMap(category => {
+    if (!Array.isArray(category.workspaceList)) {
+      throw new Error("Invalid /api/v1/home/multis response: expected workspaceList for each category.");
+    }
+    return category.workspaceList;
+  });
+  return sites.flatMap((site) =>
     (site.accounts ?? []).map((account) => ({
       ...account,
       siteId: account.siteId ?? site.id,
@@ -3349,10 +3381,18 @@ function inferBaseUrl(value: string | undefined): string | undefined {
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    return url.origin;
+    if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
   } catch {
     return undefined;
   }
+}
+
+// Tool discovery works without a site. Only browser operations require one.
+function requireBaseUrl(): string {
+  if (!config.rbiOrigin || !config.adminOrigin) {
+    throw new Error("Configure SA2_BASE_URL or SA2_LOGIN_URL with a valid HTTP(S) URL.");
+  }
+  return config.rbiOrigin;
 }
 
 function limitText(text: string, maxLength: number): string {

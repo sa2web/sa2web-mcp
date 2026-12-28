@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import ts from "typescript";
 
 const toolNames = [
-  "page_overview", "page_read", "page_rank", "page_snapshot", "page_retrieve", "page_find",
+  "get_page_url", "page_overview", "page_read", "page_rank", "page_snapshot", "page_retrieve", "page_find",
   "snapshot", "screenshot", "canvas_capture", "dom", "click", "press_key", "search", "input", "paste",
   "set_checked", "select_option", "scroll", "move_mouse", "drag", "sleep", "go_url", "reload", "back", "forward"
 ];
@@ -25,7 +25,7 @@ const tools = toolNames.map(name => {
   const registration = BUILTIN_TOOLS.find(tool => tool.name === name);
   if (!registration) throw new Error(`Missing Web tool: ${name}`);
   const { policy, ...definition } = registration;
-  const expectedRoute = ["screenshot", "sleep"].includes(name) ? "engine" : "web";
+  const expectedRoute = ["screenshot", "get_page_url"].includes(name) ? "engine" : "web";
   if (policy.route !== expectedRoute) throw new Error(`Unexpected route for ${name}.`);
   // The standalone client returns PNGs directly. It has no built-in task panel or OCR session.
   if (name === "screenshot") {

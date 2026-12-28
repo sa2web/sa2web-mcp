@@ -13,6 +13,20 @@ function isSmallControlGroup(element) {
         element.querySelectorAll('*').length <= MAX_GROUP_NODES &&
         element.querySelectorAll(QUERY_FIELDS).length <= MAX_GROUP_FIELDS;
 }
+/** A native form with one text field and no separate action may submit on Enter.
+ * This only provides guidance. Never submit the form from the structure alone.
+ */
+export function isSingleFieldEnterForm(field) {
+    if (field.tagName !== "INPUT")
+        return false;
+    const input = field;
+    const form = input.form;
+    if (!form || !["text", "search"].includes(input.type) || form.querySelector(QUERY_ACTIONS))
+        return false;
+    return Array.from(form.elements).every(control => control === input || control.matches('input[type="hidden"]')) &&
+        !Array.from(input.ownerDocument.querySelectorAll('input[type="image"]'))
+            .some(control => control.form === form);
+}
 /** Search submits an associated query form, not arbitrary navigation.
  * Inspect only the filtered Web document. No labels, URLs or site-specific
  * selectors are used to infer which control belongs to the field.

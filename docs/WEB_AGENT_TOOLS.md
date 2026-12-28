@@ -10,6 +10,7 @@
 
 | 工具 | 作用 |
 | --- | --- |
+| `get_page_url` | 读取 Engine 已确认的远端主页面地址，URL 加密时隐藏 |
 | `page_overview` | 页面或区域大纲，包含可操作 ref |
 | `page_read` | 分页读取正文、区域或列表 |
 | `page_rank` | 按已观察到的数字列比较已加载记录 |
@@ -30,11 +31,21 @@
 | `move_mouse` | 悬停元素或移动到明确坐标 |
 | `drag` | 从 ref 拖动到 toRef，或移动 dx/dy 偏移 |
 | `go_url`、`back`、`forward`、`reload` | 操作远端浏览器地址栏和历史记录，导航后重新读取 ref |
-| `sleep` | 可取消的短时等待，默认 1000 毫秒，允许 100 至 10000 毫秒 |
+| `sleep` | 可取消的等待，默认 1000 毫秒，允许 100 至 3600000 毫秒（1 小时） |
 
 工具名称、英文说明、必填字段、长度、枚举、数值范围来自 `redom/proto/common/src/AgentBuiltinTools.ts`。MCP 本地校验目标身份、引用范围、查询字段与提交按钮的关联、拖拽端点及验证码人工处理要求；不调用内置智能体权限检查，也不改动 Engine DLP。
 
 `page_retrieve` 使用随包读取器的词法相关性检索，没有配置内置智能体的嵌入或分词服务。预算沿用读取器的降级估计。独立客户端没有内置视觉分析会话，遇到缺少对应证据的 `visualTarget`、`visual:` 或 `ocrBlock` 会拒绝操作，避免误点整张图片。
+
+## 页面地址和搜索
+
+`get_page_url` 无参数，成功时返回 `{"url":"https://example.test/products?id=2#details"}`。Engine 读取当前窗口已提交的 HTTP(S) 主页面地址，去除用户名和密码。通过窗口归属、控制权、复制权限和 DLP 校验后再复核地址。此操作不授予任何审批或任务凭据。
+
+部署时须同时更新 redom Web 和 Engine，以支持独立的 `browser/page-url` 只读接口。Web 的地址栏只提供可用状态和读取入口，MCP 不使用输入框内容、外壳参数或历史缓存作为地址。URL 加密、显示加密别名或禁止复制时，MCP 刷新工具列表并拒绝读取。旧版本缺少接口时也不会回退读取，其他工具仍可用。
+
+单行搜索表单只有一个文本框且没有提交控件时，先确认或填写查询词，再对同一字段调用 `press_key` 并传入 `Enter`。此时调用 `search` 会返回 `AGENT_SEARCH_REQUIRES_ENTER`，不写入、不提交。多字段表单仍需先准备各个字段。
+
+`sleep` 的时长还受调用方超时配置限制。长等待需要让客户端的 MCP 超时大于等待时间。CLI 会单独延长 `sleep` 的调用期限。等待结束后须重新观察页面。
 
 ## 截图和画布
 
@@ -89,12 +100,13 @@ sa2_open_target
 
 ## CLI
 
-常用 `snapshot`、`text`、`click`、`type`、纯文本 `paste`、`press` 和 `scroll` 命令改用新工具。`overview`、`find` 是新增快捷命令。25 个原始工具名均可配合 `--json` 调用。截图默认保存到 `screenshot.png`，显式指定 `--full-page` 会使用旧版外壳截图接口，不能与裁剪参数组合。
+常用 `snapshot`、`text`、`click`、`type`、纯文本 `paste`、`press` 和 `scroll` 命令改用新工具。`overview`、`find` 是新增快捷命令。26 个原始工具名均可配合 `--json` 调用。截图默认保存到 `screenshot.png`，显式指定 `--full-page` 会使用旧版外壳截图接口，不能与裁剪参数组合。
 
 ```sh
 sa2 shell
 # 在 shell 中依次执行，保持同一个浏览器实例：
 open https://example.com
+get_page_url
 overview
 screenshot --output viewport.png
 screenshot --selector 'li:nth(2)' --output item.png
@@ -120,4 +132,4 @@ node --test scripts/web-agent-test.mjs
 
 集成测试使用本地隔离的 RBI 外壳和带原生 ref 的镜像页面。外壳及镜像中的 saBrowserMcp getter 一访问就抛错。测试覆盖选择器、截图、敏感信息过滤、画布按键、导航、子 frame、shadow root、滚动、拖拽与取消。
 
-本机已安装 OpenCode 和 Playwright Chromium 时，构建后执行 `node --test scripts/opencode-test.mjs`。测试在临时目录启动真实 OpenCode 和 MCP stdio 服务，用本地兼容模型接口按固定顺序调用所有页面工具，验证图片附件、选择器、画布按键和实际滚动距离。测试不读取生产登录配置，不调用外部模型。测试用的 Web 页面模拟 Engine 截图返回，无法代替真实部署下的 DLP 验收。
+本机已安装 OpenCode 和 Playwright Chromium 时，构建后执行 `node --test scripts/opencode-test.mjs`。测试在临时目录启动真实 OpenCode 和 MCP stdio 服务，用本地兼容模型接口按固定顺序调用所有页面工具，验证 URL 保护开关、图片附件、选择器、画布按键和实际滚动距离。测试不读取生产登录配置，不调用外部模型。测试用的 Web 页面模拟 Engine 截图返回，无法代替真实部署下的 DLP 验收。
