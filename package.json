@@ -10,7 +10,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/sa2web/sa2web-mcp.git"
+    "url": "git+https://github.com/sa2web/sa2web-mcp.git"
   },
   "license": "Apache-2.0",
   "keywords": [
