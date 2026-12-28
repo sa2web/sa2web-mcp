@@ -51,8 +51,7 @@ Agent messaging is available through `sa2_list_communication_targets` and
 `sa2_chat_send_message`. Administrators configure allowed users/groups and default
 notification, approval, and assistance routes in **Agent management → Communication**.
 An empty allowlist denies all Agent chat sends. Group membership and mute rules still apply.
-Messaging requires the Sa2web backend V67 migration; approval/assistance purposes currently
-select message routes and do not create interactive requests.
+The approval and assistance options select message routes. They do not create interactive requests.
 
 Human assistance is available separately through `sa2_request_handoff`,
 `sa2_request_get`, `sa2_request_wait`, and `sa2_request_cancel` (backend V70).
@@ -69,8 +68,7 @@ Ordinary tool calls remain compatible. See [human assistance and Runner integrat
 
 An explicit `target` may be `{"type":"USER","id":123}` or `{"type":"GROUP","id":456}`
 from the discovery result. Omit it to use the default route. Retry with the same
-`clientMessageId` and payload. Chat uses the browser context's cookies without navigating
-the RBI page.
+`clientMessageId` and payload.
 
 ## Browser tools
 

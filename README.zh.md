@@ -134,5 +134,3 @@ sa2_help
 ```
 
 可显式添加 `target: {"type":"USER","id":123}` 或 `target: {"type":"GROUP","id":456}`，目标应从发现工具中选择。重试同一消息时必须复用 clientMessageId 和相同参数，避免重复通知。purpose 支持 notification、approval、assistance，但这里只发送消息，不创建审批或接管请求。
-
-通信请求复用浏览器上下文 Cookie，不导航当前 RBI 页面；需要恢复登录时使用临时页面。升级后端需执行 V67 数据库迁移。
