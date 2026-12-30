@@ -1,6 +1,6 @@
 {
   "name": "@sa2web/mcp",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A runnable playwright mcp for the browser system sa2web.",
   "homepage": "https://www.sa2web.com",
   "author": {
