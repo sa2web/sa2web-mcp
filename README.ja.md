@@ -33,6 +33,8 @@ npx playwright install chromium
 
 `SA2_LOGIN_URL` はクライアントのシークレット管理機能で渡し、認証情報をリポジトリに保存しないでください。TLS 証明書の検証は有効にしておきます。画面を表示するには `SA2_HEADLESS` を `false` にします。
 
+従来の `clientId` と `clientSecret` を含むリンクも引き続き利用できます。`.env` では `#grant=…` を含む `SA2_LOGIN_URL` 全体を引用符で囲みます。ONCE はログイン 1 回限り、TIMED は期限内の再ログインが可能です。DEVICE は `~/.sa2-mcp/devices` または `SA2_DEVICE_DIR` に端末の認証情報を保存します。アシスタントごとにリンクを発行し、このフォルダーを保護してください。
+
 ## 接続とワークスペースの選択
 
 再接続後、`sa2_help` で接続を確認します。`sa2_list_available_targets` の一覧でサイト名とアカウント名の両方を確認し、該当する `targetId` を `sa2_open_target` に渡します。下の ID は例です。

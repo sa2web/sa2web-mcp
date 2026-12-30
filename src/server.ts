@@ -6,6 +6,9 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { Browser, BrowserContext, CDPSession, chromium, devices, Dialog, firefox, Frame, Locator, Page, webkit } from "playwright";
 import { z } from "zod";
 import { WebAgentClient } from "./browser/web-agent-client.js";
+import { AgentLogin, redactLoginSecrets } from "./browser/agent-login.js";
+import { checkUploadPaths } from "./browser/agent-device.js";
+import { AgentLoginError, loginMessages } from "./i18n/login.js";
 import { uploadFiles } from "./browser/file-upload.js";
 import { watchPageUrlPolicy } from "./browser/web-page-url.js";
 import { registerWebAgentTools } from "./tools/web-agent.js";
@@ -118,17 +121,17 @@ function redactLogValue(value: unknown, seen: WeakSet<object>, depth: number): u
 
   const output: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    output[key] = /secret|password|token|authorization|cookie/i.test(key) ? "[redacted]" : redactLogValue(item, seen, depth + 1);
+    output[key] = /secret|password|token|authorization|cookie|grant/i.test(key) ? "[redacted]" : redactLogValue(item, seen, depth + 1);
   }
   return output;
 }
 
 function redactLogString(value: string): string {
-  return redactUrlSecret(value)
+  return redactLoginSecrets(value)
     .replace(/([?&](?:access_token|refresh_token|token|api_key|apikey|password)=)[^&\s]+/gi, "$1[redacted]")
-    .replace(/("(?:clientSecret|access_token|refresh_token|token|api_key|apikey|password|authorization|cookie)"\s*:\s*")[^"]*(")/gi, "$1[redacted]$2")
+    .replace(/("(?:access_token|refresh_token|token|api_key|apikey|password|authorization|cookie)"\s*:\s*")[^"]*(")/gi, "$1[redacted]$2")
     .replace(/(authorization\s*[:=]\s*(?:bearer\s+)?)[^\s,]+/gi, "$1[redacted]")
-    .replace(/((?:clientSecret|access_token|refresh_token|token|api_key|apikey|password|cookie)\s*[=:]\s*)[^&,\s}]+/gi, "$1[redacted]");
+    .replace(/((?:grant|clientSecret|access_token|refresh_token|token|api_key|apikey|password|cookie)\s*[=:]\s*)[^&,\s}]+/gi, "$1[redacted]");
 }
 
 function formatError(error: unknown): string {
@@ -292,7 +295,7 @@ const config = {
   autoLoginBeforeNavigate: parseBoolean(process.env.SA2_AUTO_LOGIN_BEFORE_NAVIGATE, true),
   loginSettleMs: parseInteger(process.env.SA2_LOGIN_SETTLE_MS, 1500),
   headless: parseBoolean(process.env.SA2_HEADLESS, false),
-  ignoreHttpsErrors: parseBoolean(process.env.SA2_IGNORE_HTTPS_ERRORS, true),
+  ignoreHttpsErrors: parseBoolean(process.env.SA2_IGNORE_HTTPS_ERRORS, !loginUrl?.includes("#grant=")),
   browserName: parseBrowserName(process.env.SA2_BROWSER ?? "chromium"),
   viewport: {
     width: parseInteger(process.env.SA2_VIEWPORT_WIDTH, 1440),
@@ -302,6 +305,7 @@ const config = {
   actionTimeoutMs: parseInteger(process.env.SA2_ACTION_TIMEOUT_MS, 15_000)
 };
 
+const agentLogin = AgentLogin.fromUrl(loginUrl, config.browserName, config.navigationTimeoutMs);
 const logger = new Logger("server");
 const browserLogger = logger.child("browser");
 const navigationLogger = logger.child("navigation");
@@ -313,7 +317,7 @@ let browser: Browser | undefined;
 let context: BrowserContext | undefined;
 let page: Page | undefined;
 let lastRefs = new Map<string, ElementRef>();
-let loginOpened = false;
+let openingPage: Promise<Page> | undefined;
 let pendingDialog: Dialog | undefined;
 let lastDialog: { type: string; message: string; defaultValue: string } | undefined;
 let dialogPage: Page | undefined;
@@ -349,6 +353,7 @@ const chatClient = new Sa2ChatClient(
   },
   async () => {
     const currentPage = await ensurePage();
+    if (agentLogin) return agentLogin.login(currentPage.context());
     const loginPage = await currentPage.context().newPage();
     try {
       await openLoginPage(loginPage, "domcontentloaded");
@@ -448,15 +453,18 @@ server.tool(
 
 server.tool(
   "browser_open_login",
-  "Advanced compatibility tool. Open the configured remote browser login URL from SA2_LOGIN_URL; most agents should prefer sa2_open_target, which logs in automatically.",
+  loginMessages.description,
   {
     waitUntil: z.enum(["load", "domcontentloaded", "networkidle"]).default("domcontentloaded")
   },
   async ({ waitUntil }: { waitUntil: "load" | "domcontentloaded" | "networkidle" }) => {
-    if (!config.loginUrl) throw new Error("SA2_LOGIN_URL is not configured.");
+    if (!config.loginUrl) throw new AgentLoginError("missing");
     const p = await ensurePage();
     await openLoginPage(p, waitUntil);
-    return textResult(`Opened login URL: ${redactUrlSecret(config.loginUrl)}`);
+    if (agentLogin && p.url() === "about:blank") {
+      await openAppIndex(p, waitUntil);
+    }
+    return textResult(agentLogin ? loginMessages.authenticated : loginMessages.opened);
   }
 );
 
@@ -1007,6 +1015,7 @@ server.tool(
   async ({ ref, selector, paths, path }: { ref?: string; selector?: string; paths?: string[]; path?: string }, { signal }) => {
     const files = paths ?? (path ? [path] : undefined);
     if (!files?.length) throw new Error("Provide path or paths.");
+    await checkUploadPaths(files);
     const p = await ensurePage();
     const rootFrame = await getRequiredRbiFrame(p);
     const locator = await resolveLocator(rootFrame, { ref, selector });
@@ -1047,6 +1056,7 @@ server.tool(
       throw new Error("Provide at least one of text, html, rtf, path, or paths.");
     }
 
+    if (paths.length) await checkUploadPaths(paths);
     actionLogger.info("browser_paste requested", {
       ref: args.ref ?? null,
       selector: args.selector ?? null,
@@ -1286,7 +1296,6 @@ server.tool("browser_close", "Close the current Playwright browser session.", {}
   context = undefined;
   browser = undefined;
   lastRefs = new Map();
-  loginOpened = false;
   pendingDialog = undefined;
   lastDialog = undefined;
   resetDeviceEmulationState();
@@ -1296,12 +1305,13 @@ server.tool("browser_close", "Close the current Playwright browser session.", {}
 
 // Linux browsers may drop non-ASCII file paths when launched by a stdio
 // client with no locale or the ASCII-only C locale. Keep the parent untouched.
-function browserEnvironment(): NodeJS.ProcessEnv | undefined {
-  if (process.platform !== "linux") return undefined;
-  const { LC_ALL, LC_CTYPE, LANG } = process.env;
-  const locale = LC_ALL || LC_CTYPE || LANG;
-  if (locale && /utf-?8/i.test(locale)) return undefined;
+function browserEnvironment(): NodeJS.ProcessEnv {
   const env = { ...process.env };
+  delete env.SA2_LOGIN_URL;
+  if (process.platform !== "linux") return env;
+  const { LC_ALL, LC_CTYPE, LANG } = env;
+  const locale = LC_ALL || LC_CTYPE || LANG;
+  if (locale && /utf-?8/i.test(locale)) return env;
   if (LC_ALL) env.LC_ALL = "C.UTF-8";
   else if (LC_CTYPE || LANG) env.LC_CTYPE = "C.UTF-8";
   else env.LANG = "C.UTF-8";
@@ -1309,6 +1319,16 @@ function browserEnvironment(): NodeJS.ProcessEnv | undefined {
 }
 
 async function ensurePage(): Promise<Page> {
+  if (openingPage) return openingPage;
+  openingPage = createOrReusePage();
+  try {
+    return await openingPage;
+  } finally {
+    openingPage = undefined;
+  }
+}
+
+async function createOrReusePage(): Promise<Page> {
   const origin = requireBaseUrl();
   if (!browser) {
     const launcher = config.browserName === "firefox" ? firefox : config.browserName === "webkit" ? webkit : chromium;
@@ -1325,6 +1345,7 @@ async function ensurePage(): Promise<Page> {
 
   if (!context) {
     context = await browser.newContext({
+      storageState: await agentLogin?.grantStore?.load(),
       viewport: config.viewport,
       ignoreHTTPSErrors: config.ignoreHttpsErrors
     });
@@ -1377,6 +1398,9 @@ async function openRemoteUrl(remoteUrl: string, waitUntil: WaitUntil = "domconte
   const startedAt = Date.now();
   navigationLogger.info("Opening remote URL", { remoteUrl, waitUntil });
   try {
+    if (agentLogin?.grantStore && config.autoLoginBeforeNavigate && !agentLogin.hasSession(p.context())) {
+      await agentLogin.login(p.context());
+    }
     await p.goto(remoteUrl, { waitUntil, timeout: config.navigationTimeoutMs });
     await p.waitForLoadState("domcontentloaded", { timeout: config.navigationTimeoutMs }).catch(() => undefined);
 
@@ -1405,25 +1429,38 @@ async function openRemoteUrl(remoteUrl: string, waitUntil: WaitUntil = "domconte
   }
 }
 
+// Multiple tools may be waiting for the same single-use login to finish.
+const openingIndex = new WeakMap<Page, Promise<void>>();
+
+async function openAppIndex(p: Page, waitUntil: WaitUntil = "domcontentloaded"): Promise<void> {
+  const existing = openingIndex.get(p);
+  if (existing) return existing;
+  const navigation = p.goto(config.adminOrigin + "/app/index", {
+    waitUntil, timeout: config.navigationTimeoutMs
+  }).then(() => undefined);
+  openingIndex.set(p, navigation);
+  try {
+    await navigation;
+  } finally {
+    openingIndex.delete(p);
+  }
+}
+
 async function ensureAppLoggedIn(): Promise<Page> {
   const p = await ensurePage();
-  if (urlMatchesLoginRedirect(p.url())) {
+  if (agentLogin && !agentLogin.hasSession(p.context())) {
+    await agentLogin.login(p.context());
+  } else if (urlMatchesLoginRedirect(p.url())) {
     await openLoginPage(p, "domcontentloaded");
   }
 
   if (new URL(p.url()).origin !== config.adminOrigin || urlMatchesLoginRedirect(p.url())) {
-    await p.goto(new URL("/app/index", config.adminOrigin).toString(), {
-      waitUntil: "domcontentloaded",
-      timeout: config.navigationTimeoutMs
-    });
+    await openAppIndex(p);
   }
 
   if (urlMatchesLoginRedirect(p.url()) && config.loginUrl) {
     await openLoginPage(p, "domcontentloaded");
-    await p.goto(new URL("/app/index", config.adminOrigin).toString(), {
-      waitUntil: "domcontentloaded",
-      timeout: config.navigationTimeoutMs
-    });
+    await openAppIndex(p);
   }
 
   return p;
@@ -1440,17 +1477,14 @@ async function browserApiGet<T>(path: string): Promise<ApiGetResult<T>> {
     apiLogger.warn("API request requires login recovery", { path, status: result.status });
     if (!config.loginUrl) throw new Error(`API ${path} returned ${result.status}; SA2_LOGIN_URL is not configured.`);
     await openLoginPage(p, "domcontentloaded");
-    await p.goto(new URL("/app/index", config.adminOrigin).toString(), {
-      waitUntil: "domcontentloaded",
-      timeout: config.navigationTimeoutMs
-    });
+    await openAppIndex(p);
     result = await fetchInBrowser<T>(p, path);
     recoveredLogin = true;
   }
 
   if (result.status < 200 || result.status >= 300) {
     apiLogger.error("API request failed", { path, status: result.status, durationMs: Date.now() - startedAt });
-    throw new Error(`API ${path} failed with HTTP ${result.status}: ${limitText(result.text, 1000)}`);
+    throw new Error(`API ${path} failed with HTTP ${result.status}: ${limitText(redactLoginSecrets(result.text), 1000)}`);
   }
 
   apiLogger.debug("API request completed", { path, status: result.status, recoveredLogin, durationMs: Date.now() - startedAt });
@@ -1479,7 +1513,8 @@ async function resolveSurfName(requested?: string): Promise<string> {
     const freebrowse = (await browserApiGet<FreeBrowseResponse>("/api/v1/home/freebrowse")).data;
     const allowed = new Set(["direct", ...(freebrowse.proxies ?? []).map((proxy) => proxy.name).filter(Boolean) as string[]]);
     return allowed.has(wanted) ? wanted : "direct";
-  } catch {
+  } catch (error) {
+    if (error instanceof AgentLoginError) throw error;
     return "direct";
   }
 }
@@ -1802,12 +1837,6 @@ async function waitForRbiFrameContent(p: Page): Promise<boolean> {
   return false;
 }
 
-async function ensureLoginOpened(p: Page): Promise<boolean> {
-  if (!config.autoLoginBeforeNavigate || loginOpened || !config.loginUrl) return false;
-  await openLoginPage(p, "domcontentloaded");
-  return true;
-}
-
 async function isOnLoginRedirect(p: Page): Promise<boolean> {
   if (!config.loginRedirectPath) return false;
   if (urlMatchesLoginRedirect(p.url())) return true;
@@ -1835,12 +1864,18 @@ function urlMatchesLoginRedirect(url: string): boolean {
 }
 
 async function openLoginPage(p: Page, waitUntil: "load" | "domcontentloaded" | "networkidle"): Promise<void> {
-  if (!config.loginUrl) throw new Error("SA2_LOGIN_URL is not configured.");
-  navigationLogger.info("Opening login page", { loginUrl: config.loginUrl, waitUntil });
-  await p.goto(config.loginUrl, { waitUntil, timeout: config.navigationTimeoutMs });
-  loginOpened = true;
-  if (config.loginSettleMs > 0) await p.waitForTimeout(config.loginSettleMs);
-  navigationLogger.debug("Login page settled", { settleMs: config.loginSettleMs });
+  if (!config.loginUrl) throw new AgentLoginError("missing");
+  if (agentLogin) return agentLogin.login(p.context());
+  if (!URL.canParse(config.loginUrl) || new URL(config.loginUrl).pathname === "/agent/login") {
+    throw new AgentLoginError("invalid");
+  }
+  navigationLogger.info("Opening login page", { waitUntil });
+  try {
+    await p.goto(config.loginUrl, { waitUntil, timeout: config.navigationTimeoutMs });
+    if (config.loginSettleMs > 0) await p.waitForTimeout(config.loginSettleMs);
+  } catch {
+    throw new AgentLoginError("unconfirmed");
+  }
 }
 
 async function collectSnapshot(rootFrame: Frame, filter?: string): Promise<SnapshotPayload> {
@@ -3348,7 +3383,7 @@ function collectFrameUrls(frame: Frame): string[] {
 }
 
 function textResult(text: string) {
-  return { content: [{ type: "text" as const, text }] };
+  return { content: [{ type: "text" as const, text: redactLoginSecrets(text) }] };
 }
 
 function jsonResult(value: unknown) {
@@ -3398,10 +3433,6 @@ function requireBaseUrl(): string {
 function limitText(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return `${text.slice(0, maxLength)}\n...[truncated ${text.length - maxLength} chars]`;
-}
-
-function redactUrlSecret(url: string): string {
-  return url.replace(/(clientSecret=)[^&]+/i, "$1[redacted]");
 }
 
 logger.info("Starting MCP server", {

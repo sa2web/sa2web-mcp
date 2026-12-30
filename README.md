@@ -35,6 +35,16 @@ Supply `SA2_LOGIN_URL` through the client’s secret store or a protected enviro
 
 Reconnect the server after changing its configuration. Call `sa2_help` to verify tool discovery, then `sa2_list_available_targets` to check the Agent’s access. See [client templates](configs/README.md) and [OpenCode setup](docs/OPENCODE_USAGE.md).
 
+## Agent login links
+
+Set `SA2_LOGIN_URL` to the complete link from Agent management. The existing `clientId` / `clientSecret` URL still works. New links use `/agent/login#grant=…`. Quote the entire URL in a protected `.env` file so `#` is preserved. Supply a separate link for each assistant.
+
+- **ONCE** works for one successful login within 15 minutes. Keep the MCP process and browser open for the task (up to one hour). Use `sa2 shell` for multiple CLI commands.
+- **TIMED** supports repeated logins, including after a restart, until the administrator’s deadline.
+- **DEVICE** binds the first browser within 15 minutes. Keep the same OS user, browser type, link and private device folder across restarts. The server can revoke access at any time.
+
+The device folder defaults to `~/.sa2-mcp/devices`. Override it with `SA2_DEVICE_DIR` for a dedicated local folder (mode `0700` on Linux). Only the device ID, HttpOnly proof and its expiry are saved, isolated by origin, browser type and grant. Protect these files and never copy them to another assistant. Losing the binding requires a new grant. A new grant requires compatible Sa2web admin and Engine versions.
+
 ## CLI
 
 The CLI reads the same environment variables. Replace `workspace:34` with an ID from `sa2 targets`. Use `sa2 shell` to keep the session open across commands.
@@ -148,7 +158,7 @@ Page inspection and interaction tools:
 
 Advanced compatibility tools:
 
-- `browser_open_login`: open `SA2_LOGIN_URL`.
+- `browser_open_login` confirms Agent login or opens a custom login page.
 - `browser_list_proxies`: list cloud browsing proxy options from `/api/v1/home/freebrowse`.
 - `browser_navigate`: open a target URL through cloud browsing; optional `surf` is validated against `/api/v1/home/freebrowse`.
 - `browser_list_saas_sites` / `browser_enter_saas_site`: list and enter SaaS sites.

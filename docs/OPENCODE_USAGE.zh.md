@@ -2,127 +2,61 @@
 
 语言：[English](OPENCODE_USAGE.md) | 中文 | [日本語](OPENCODE_USAGE.ja.md) | [Français](OPENCODE_USAGE.fr.md) | [Español](OPENCODE_USAGE.es.md) | [Русский](OPENCODE_USAGE.ru.md)
 
-## 关键点
+## OpenCode 本地配置
 
-opencode 里的大模型不一定会第一次主动调用 `browser_open_login`。因此本项目已经在工具层做了兜底：
-
-```text
-browser_navigate(...)
-  -> 从 SA2_LOGIN_URL 推导浏览器系统 origin
-  -> 打开 /?surf=direct&_d=encodeURIComponent(targetUrl)
-  -> 如果页面被重定向到 SA2_LOGIN_REDIRECT_PATH，默认 /app/login
-  -> 自动打开 SA2_LOGIN_URL
-  -> 等待 SA2_LOGIN_SETTLE_MS
-  -> 再重试目标 URL
-```
-
-也就是说，智能体即使第一次直接调用 `browser_navigate`，如果浏览器系统未登录并跳到 `/app/login`，
-工具层也会自动完成登录初始化并重试目标 URL。
-
-浏览器系统打开目标站点后，目标网页内容位于 `iframe#rbi-frame` 内。当前 MCP server 的
-`browser_snapshot`、`browser_extract_text`、`browser_click`、`browser_type`、`browser_wait`
-都会优先进入这个 iframe 操作，避免只读到外层 toolbar。
-
-## 推荐环境变量
+在仓库根目录运行 `npm run build`，确认已安装 Playwright Chromium。将下面的配置合并到 `opencode.json`，将命令中的绝对路径改为本机路径。已安装当前版本命令行工具时也可使用 `["sa2-mcp"]`。
 
 ```json
 {
-  "SA2_LOGIN_URL": "https://www.test7878.com/agent/login?clientId=...&clientSecret=...",
-  "SA2_LOGIN_REDIRECT_PATH": "/app/login",
-  "SA2_LOGIN_REDIRECT_WAIT_MS": "8000",
-  "SA2_RBI_FRAME_CONTENT_WAIT_MS": "15000",
-  "SA2_AUTO_LOGIN_BEFORE_NAVIGATE": "true",
-  "SA2_LOGIN_SETTLE_MS": "1500",
-  "SA2_HEADLESS": "false",
-  "SA2_IGNORE_HTTPS_ERRORS": "true"
-}
-```
-
-说明：
-
-- `SA2_AUTO_LOGIN_BEFORE_NAVIGATE=true`：允许 `browser_navigate` 检测到 `/app/login` 后自动打开登录页并重试。
-- `SA2_LOGIN_REDIRECT_PATH=/app/login`：浏览器系统未登录时的重定向路径。
-- `SA2_LOGIN_REDIRECT_WAIT_MS=8000`：导航后等待登录重定向或 iframe 出现的时间。
-- `SA2_RBI_FRAME_CONTENT_WAIT_MS=15000`：iframe 出现后，继续等待 `page-load="true"` 的时间。浏览器系统慢时可以调到 `30000`。
-- `SA2_LOGIN_SETTLE_MS=1500`：登录页打开后额外等待 1.5 秒，让 cookie / session / redirect 有时间完成。
-- `SA2_IGNORE_HTTPS_ERRORS=true`：忽略目标站点或浏览器系统页面的 HTTPS 证书错误，默认 `true`；如果需要严格校验证书，可设为 `false`。
-- 如果浏览器系统登录页需要更久，可以调成 `3000` 或 `5000`。
-- 如果你已经在外部保证登录态，可以设为 `false`。
-
-## opencode MCP 配置示例
-
-使用下面的配置前，请先确认 `sa2-mcp` 已经在 PATH 中。包发布到 npm 后，普通用户可以执行 `npm install -g @sa2web/mcp` + `npx playwright install chromium --with-deps`；本地 checkout 可以先 `npm install`、`npm run build`，再执行 `npm install -g .` 或 `npm link`。普通 `npm install` 不会把当前包自己的命令暴露到全局 PATH。
-
-把 MCP server 配成：
-
-```json
-{
-  "mcpServers": {
-    "sa2-remote-browser": {
-      "command": "sa2-mcp",
-      "args": [],
-      "env": {
-        "SA2_LOGIN_URL": "https://www.test7878.com/agent/login?clientId=...&clientSecret=...",
-        "SA2_LOGIN_REDIRECT_PATH": "/app/login",
-        "SA2_LOGIN_REDIRECT_WAIT_MS": "8000",
-        "SA2_RBI_FRAME_CONTENT_WAIT_MS": "15000",
-        "SA2_AUTO_LOGIN_BEFORE_NAVIGATE": "true",
-        "SA2_LOGIN_SETTLE_MS": "1500",
-        "SA2_HEADLESS": "false",
-        "SA2_IGNORE_HTTPS_ERRORS": "true"
+  "mcp": {
+    "sa2": {
+      "type": "local",
+      "command": ["node", "/absolute/path/to/redom_mcp/bin/sa2-mcp.js"],
+      "environment": {
+        "SA2_LOGIN_URL": "{env:SA2_LOGIN_URL}",
+        "SA2_HEADLESS": "true",
+        "SA2_IGNORE_HTTPS_ERRORS": "false"
       }
     }
   }
 }
 ```
 
-正式环境不要把真实 `clientSecret` 写进仓库，建议在 opencode 的环境变量配置里注入。
+启动 OpenCode 前，通过受保护的环境变量提供 `SA2_LOGIN_URL`。新建的 Agent 登录授权使用 `https://<host>/agent/login#grant=<token>`，保留整个片段。使用 `.env` 时，给完整地址加双引号，确保启动进程能读到该变量。已配置的旧版 Client ID 和 Client Secret 地址仍然可用。更换链接后重启 MCP。
+
+## 选择登录授权
+
+- 一次性链接只兑换一次。同一浏览器会话内可连续调用工具，重启 MCP 或调用 `browser_close` 后需要新链接。
+- 限时链接允许到期前重启或重新登录。截止时间由管理平台确定。
+- 长期设备授权适合固定助手。沿用同一浏览器类型、系统用户和私有目录 `~/.sa2-mcp/devices`。不同助手请分别签发链接。可用 `SA2_DEVICE_DIR` 指定独立目录，勿同步到其他机器。
+
+调用 `sa2_list_available_targets` 可自动登录并列出授权目标。使用列表中的 `targetId` 调用 `sa2_open_target`。手动调用 `browser_open_login` 时，MCP 会检查登录接口响应、会话 Cookie 和首页跳转。自定义登录页仍使用 `SA2_LOGIN_SETTLE_MS` 控制等待时间。
+
+遇到 `SA2_GRANT_REJECTED` 时，请检查链接是否已使用、过期、撤销或绑定到其他浏览器。出现 `SA2_DEVICE_STATE` 时请检查设备目录权限和原绑定文件。绑定丢失后应撤销旧授权并重新签发。
 
 ## 给 opencode 大模型的提示词
 
 可以把下面这段放进项目说明、agent instructions 或 system prompt：
 
 ```text
-需要访问网页时，使用 sa2-remote-browser MCP。
+需要访问网页时，使用 sa2 MCP。
 
 直接调用 browser_navigate 打开目标 URL，不要手动拼接浏览器系统前缀。browser_navigate 如果发现被重定向到 /app/login，会自动处理浏览器系统登录初始化并重试。
 
 打开页面后先调用 browser_snapshot 获取页面结构。点击和输入优先使用 snapshot 返回的 ref，例如 button_1、input_1。
 
-如果页面看起来没有登录成功，调用 browser_open_login，然后再次调用 browser_navigate。
+如果登录失败，检查工具返回的错误，切勿把登录链接发到对话中。
 
 发布、提交、删除、购买、转账、授权、发送消息等有外部影响的动作，在用户没有明确授权时必须先确认。
 ```
 
-## 测试方式
+## 本地验证
 
-构建：
+安装 OpenCode 后在仓库根目录执行以下命令。
 
 ```bash
-cd E:\product
 npm run build
+node --test scripts/agent-login-test.mjs scripts/opencode-test.mjs
 ```
 
-让 opencode 调用：
-
-```json
-{
-  "name": "browser_navigate",
-  "arguments": {
-    "url": "https://example.com"
-  }
-}
-```
-
-期望 MCP 工具返回类似：
-
-```text
-Navigated to https://www.test7878.com/?surf=direct&_d=https%3A%2F%2Fexample.com
-```
-
-如果仍然失败：
-
-1. 把 `SA2_HEADLESS` 设为 `false`，观察浏览器实际页面。
-2. 把 `SA2_LOGIN_SETTLE_MS` 调大到 `3000` 或 `5000`。
-3. 手动调用一次 `browser_open_login`，看登录页是否能正常建立会话。
-4. 确认 `SA2_LOGIN_URL` 的 `clientId` 和 `clientSecret` 没过期。
+测试会启动实际的 OpenCode、MCP 和 Chromium。模型响应、管理接口和业务页面来自本地测试服务，使用临时目录和随机测试凭据。可选设置 `SA2_TEST_ADMIN_DIST` 指向本地管理前端构建目录来验证实际登录页。

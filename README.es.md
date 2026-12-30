@@ -33,6 +33,8 @@ Si tu cliente usa `mcpServers`, registra `sa2-mcp` como servidor stdio local. Su
 
 Proporciona `SA2_LOGIN_URL` mediante el gestor de secretos del cliente. Mantén las credenciales fuera del repositorio y la verificación de certificados TLS activada. Para mostrar el navegador, configura `SA2_HEADLESS` en `false`.
 
+El enlace anterior con `clientId` y `clientSecret` sigue funcionando. Para los enlaces nuevos, conserva `#grant=…` y pon toda la URL de `SA2_LOGIN_URL` entre comillas en `.env`. ONCE admite un inicio de sesión, TIMED permite volver a entrar hasta el vencimiento y DEVICE conserva la vinculación en `~/.sa2-mcp/devices` o `SA2_DEVICE_DIR`. Usa un enlace por asistente y protege esa carpeta.
+
 ## Conexión y selección del espacio de trabajo
 
 Vuelve a conectar el servidor y ejecuta `sa2_help`. Busca en `sa2_list_available_targets` la entrada que coincida con el sitio y la cuenta. Pasa su `targetId` a `sa2_open_target`. Sustituye el identificador del ejemplo por el tuyo.

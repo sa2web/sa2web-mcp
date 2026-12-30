@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { webAgentTools } from "../dist/tools/web-agent-catalog.js";
+import { startAgentSite } from "./agent-login-fixture.mjs";
 import { startMirror } from "./web-mirror-fixture.mjs";
 import { startUploadMirror } from "./upload-fixture.mjs";
 
@@ -48,13 +49,14 @@ const webSteps = [
 
 // A deterministic local completion stream drives the installed OpenCode client.
 // Only the model decisions and remote Web service are simulated.
-async function startModel(steps) {
+async function startModel(steps, containsSecret) {
   let index = 0;
   const observations = { tools: new Set(), receivedPng: false, protectedOffer: undefined };
   const server = createServer(async (request, response) => {
     let raw = "";
     request.setEncoding("utf8");
     for await (const chunk of request) raw += chunk;
+    if (containsSecret?.(raw)) observations.leak = true;
     const { tools = [] } = JSON.parse(raw);
     for (const tool of tools) observations.tools.add(tool.function.name);
     observations.receivedPng ||= raw.includes("data:image/png;base64,iVBOR");
@@ -80,14 +82,14 @@ async function startModel(steps) {
   return { server, observations, baseURL: "http://127.0.0.1:" + server.address().port + "/v1" };
 }
 
-function localConfig(origin, baseURL) {
+function localConfig(baseURL) {
   return {
     mcp: {
       sa2: {
         type: "local",
-        command: [process.execPath, fileURLToPath(new URL("../dist/server.js", import.meta.url))],
+        command: [process.execPath, fileURLToPath(new URL("../bin/sa2-mcp.js", import.meta.url))],
         environment: {
-          SA2_LOGIN_URL: origin, SA2_LOGIN_SETTLE_MS: "100",
+          SA2_LOGIN_URL: "{env:SA2_LOGIN_URL}", SA2_LOGIN_SETTLE_MS: "100",
           SA2_HEADLESS: "true", SA2_IGNORE_HTTPS_ERRORS: "false", SA2_LOG_LEVEL: "off"
         }
       }
@@ -112,10 +114,10 @@ function localConfig(origin, baseURL) {
   };
 }
 
-async function runOpenCode(t, dir, origin, steps) {
-  const model = await startModel(steps);
+async function runOpenCode(t, dir, origin, steps, containsSecret) {
+  const model = await startModel(steps, containsSecret);
   t.after(() => model.server.close());
-  await writeFile(join(dir, "opencode.json"), JSON.stringify(localConfig(origin, model.baseURL)));
+  await writeFile(join(dir, "opencode.json"), JSON.stringify(localConfig(model.baseURL)));
   const run = promisify(execFile);
   const result = run("opencode", [
     "run", "--pure", "--format", "json", "--model", "fixture/fixture",
@@ -123,13 +125,16 @@ async function runOpenCode(t, dir, origin, steps) {
   ], {
     cwd: dir, timeout: 90000, maxBuffer: 8 * 1024 * 1024,
     env: {
+      SA2_LOGIN_URL: origin,
       PATH: process.env.PATH, HOME: dir, XDG_DATA_HOME: join(dir, "data"), XDG_CONFIG_HOME: join(dir, "config"),
       PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(process.env.HOME, ".cache/ms-playwright"),
       OPENCODE_DISABLE_MODELS_FETCH: "true", OPENCODE_DISABLE_AUTOUPDATE: "true"
     }
   });
   result.child.stdin.end();
-  const { stdout } = await result;
+  const { stdout, stderr } = await result;
+  assert.ok(!model.observations.leak, "credential delivered to model");
+  assert.ok(!containsSecret?.(stdout + stderr), "credential in OpenCode output");
   const events = stdout.trim().split("\n").map(line => JSON.parse(line));
   const calls = events.filter(event => event.type === "tool_use").map(event => event.part);
   assert.deepEqual(calls.map(call => call.tool), steps.map(([name]) => "sa2_" + name));
@@ -185,3 +190,36 @@ test("OpenCode without locale variables uploads UTF-8 paths and reports Engine d
   }
   assert.deepEqual(mirror.accepted, [{ name, data }]);
 });
+
+for (const mode of ["LEGACY", "ONCE", "TIMED", "DEVICE"]) {
+  test("OpenCode Agent login and saved site: " + mode, async t => {
+    const dir = await mkdtemp(join(tmpdir(), "sa2-opencode-agent-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const site = await startAgentSite(t, mode);
+    const run = steps => runOpenCode(t, dir, site.url, steps, site.containsSecret);
+    const { calls } = await run([
+      ["browser_open_login", {}],
+      ["sa2_list_available_targets", {}],
+      ["sa2_open_target", { targetId: "saas:7" }],
+      ["browser_extract_text", {}]
+    ]);
+    for (const { tool, state } of calls) assert.equal(state.status, "completed", tool);
+    assert.match(calls[1].state.output, /saas:7/);
+    assert.equal(JSON.parse(calls[2].state.output).frameLoaded, true);
+    assert.match(calls[3].state.output, /Demo workspace/);
+    assert.equal(site.successful, 1);
+
+    // Each run starts a new OpenCode, MCP and Playwright process under the same home.
+    const restarted = await run([["sa2_list_available_targets", {}]]);
+    const state = restarted.calls[0].state;
+    if (mode === "ONCE") {
+      assert.equal(state.status, "error");
+      assert.match(state.error, /SA2_GRANT_REJECTED/);
+      assert.equal(site.successful, 1);
+    } else {
+      assert.equal(state.status, "completed");
+      assert.match(state.output, /saas:7/);
+      assert.equal(site.successful, 2);
+    }
+  });
+}

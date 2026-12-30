@@ -35,6 +35,16 @@ npx playwright install chromium
 
 修改配置后重新连接服务。先调用 `sa2_help` 确认工具已加载，再调用 `sa2_list_available_targets` 检查智能体可访问的目标。详见[客户端配置模板](configs/README.zh.md)和 [OpenCode 接入说明](docs/OPENCODE_USAGE.zh.md)。
 
+## Agent 用户登录授权
+
+把管理平台签发的完整链接填入 `SA2_LOGIN_URL`。旧版 `clientId` 和 `clientSecret` 链接仍然可用。新链接使用 `/agent/login#grant=…`，写入受保护的 `.env` 文件时务必用双引号包住整个链接，避免 `#` 后面的内容被当作注释。每个助手单独签发一条链接。
+
+- **一次性授权**允许在 15 分钟内成功登录一次，会话最长 1 小时。任务期间保持 MCP 和浏览器开启。连续使用 CLI 时请用 `sa2 shell`。
+- **限时授权**在管理员设定的截止时间前可以多次登录，支持重启。
+- **长期设备授权**在 15 分钟内完成首次绑定。重启后保持同一操作系统用户、浏览器类型、授权链接和设备目录。管理员可随时撤销。
+
+默认设备目录为 `~/.sa2-mcp/devices`，可用 `SA2_DEVICE_DIR` 指定专用本地目录，Linux 下目录权限为 `0700`。MCP 按管理站点、浏览器类型和授权隔离保存设备 ID、HttpOnly 绑定凭据及其到期时间。请妥善保护文件，勿复制给其他助手。绑定丢失后需要重新签发。新链接要求管理平台和 Engine 均已升级到支持授权的版本。
+
 ## 命令行
 
 命令行读取相同的环境变量。将 `workspace:34` 替换为 `sa2 targets` 返回的 ID。需要连续操作同一会话时使用 `sa2 shell`。

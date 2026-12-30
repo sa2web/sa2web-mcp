@@ -33,6 +33,8 @@ npx playwright install chromium
 
 클라이언트의 비밀 관리 기능으로 `SA2_LOGIN_URL`을 전달하고 인증 정보를 저장소에 커밋하지 마세요. TLS 인증서 검증은 켜 둡니다. 브라우저 창을 표시하려면 `SA2_HEADLESS`를 `false`로 설정합니다.
 
+기존 `clientId`, `clientSecret` 링크도 계속 사용할 수 있습니다. `.env`에서는 `#grant=…`를 포함한 `SA2_LOGIN_URL` 전체를 따옴표로 감싸세요. ONCE는 한 번만 로그인할 수 있고, TIMED는 만료 전까지 다시 로그인할 수 있습니다. DEVICE는 기기 인증 정보를 `~/.sa2-mcp/devices` 또는 `SA2_DEVICE_DIR`에 저장합니다. 도우미마다 별도의 링크를 발급하고 이 폴더를 보호하세요.
+
 ## 연결 확인과 작업 공간 선택
 
 서버에 다시 연결한 후 `sa2_help`로 연결을 확인합니다. `sa2_list_available_targets`에서 사이트 이름과 계정 이름이 모두 일치하는 항목을 찾습니다. 해당 `targetId`를 `sa2_open_target`에 전달합니다. 아래 ID는 예시입니다.
